@@ -23,6 +23,7 @@ PC mit der App                                   anderes Gerät
 | Datei | Aufgabe |
 |---|---|
 | `app/main.js` | Electron-Hülle: Fenster, Vollbild (F11), startet den Server, erlaubt dem Fenster, sich selbst aufzunehmen |
+| `app/preload.js` | Schmale Brücke Spiel ↔ App: Foto speichern, Foto-Ordner öffnen, Vollbild |
 | `app/server.js` | Lokaler Server ohne Abhängigkeiten: liefert Spiel und Client, vermittelt WebRTC (WHEP-Muster), prüft die PIN |
 | `app/host/host.js` | Läuft im Spielfenster: schickt Bild und Ton an Zuschauer, führt deren Eingaben aus, zeigt Adresse und PIN |
 | `app/client/index.html` | Seite für Zuschauer: Video, Tastatur, Maus, Gamepad, Touch-Steuerung |
@@ -54,6 +55,9 @@ Schalter der App: `--quality=low|mid|high|ultra` (Standard `ultra`), `--fullscre
 4. Steuerung im Browser: Tastatur wie im Spiel; Maus gedrückt ziehen oder Doppelklick (Maus fangen) zum Umschauen,
    einfacher Klick bedient Menüs; am Handy linker Stick zum Laufen, rechts wischen zum Umschauen, Tippen zum Klicken.
 
+5. Fotos (Taste im Spiel): Im Foto-Fenster legt „Am Biller-Dossier späicheren“ das Bild unter
+   `Bilder\Schueberfouer 2026` ab.
+
 ## Sicherheit
 - Zuschauer brauchen die PIN; nach fünf falschen Versuchen wird die Adresse 30 Sekunden gesperrt.
 - Das Spiel selbst und die Host-Schnittstellen sind nur vom PC aus erreichbar, nicht aus dem Netz.
@@ -66,6 +70,8 @@ Schalter der App: `--quality=low|mid|high|ultra` (Standard `ultra`), `--fullscre
   geschlossen, Trennen räumt auf, Anfrage ohne PIN ergibt 401.
 - **App-Start** unter Linux mit virtuellem Bildschirm: Spiel lädt (three r187, WebGL 2, WebGPU verfügbar), Host bereit,
   Anzeige mit Adresse und PIN erscheint.
+- **Foto speichern** (Selbsttest der App unter Linux): Datei landet im Bilder-Ordner. Der Knopf im Foto-Fenster
+  selbst ist nicht durchgeklickt.
 - **Windows-Build** unter Linux: `Schueberfouer-2026-portable.exe` (126 MB) und Zip (170 MB) entstehen.
 
 ## Nicht geprüft

@@ -1,7 +1,7 @@
 // Desktop-App (Electron): startet den lokalen Server, öffnet das Spiel in höchster Qualität und macht
 // diesen Rechner zum Streaming-Host für Browser im selben Netz (Handy, Tablet, Laptop).
 'use strict';
-const { app, BrowserWindow, session, desktopCapturer, Menu, shell, dialog } = require('electron');
+const { app, BrowserWindow, session, desktopCapturer, Menu, shell, dialog, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { startServer } = require('./server.js');
@@ -23,7 +23,7 @@ async function create() {
 
   win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 960, minHeight: 540, backgroundColor: '#05030f', title: 'Schueberfouer 2026', autoHideMenuBar: true, show: !flag('hidden'),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   });
   Menu.setApplicationMenu(null);
 
@@ -47,6 +47,22 @@ async function create() {
     if (input.key === 'F12' && flag('dev')) win.webContents.toggleDevTools();
   });
 
+  // Fotos aus dem Spiel im Bilder-Ordner ablegen (nur vom Spielfenster aus, nur PNG/JPEG bis 40 MB)
+  const photoDir = () => path.join(app.getPath('pictures'), 'Schueberfouer 2026');
+  const fromGame = (e) => e.sender === win.webContents && String(e.senderFrame?.url || '').startsWith(origin + '/');
+  ipcMain.handle('save-photo', async (e, dataUrl) => {
+    if (!fromGame(e)) return { ok: false, error: 'nicht erlaubt' };
+    const m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || '')); if (!m) return { ok: false, error: 'kein Bild' };
+    const buf = Buffer.from(m[2], 'base64'); if (buf.length < 100 || buf.length > 40 * 1024 * 1024) return { ok: false, error: 'Bildgröße' };
+    try { const dir = photoDir(); await fs.promises.mkdir(dir, { recursive: true });
+      const d = new Date(); const z = (n) => String(n).padStart(2, '0');
+      const file = path.join(dir, `Fouer-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${m[1] === 'png' ? 'png' : 'jpg'}`);
+      await fs.promises.writeFile(file, buf, { flag: 'wx' }); return { ok: true, file };
+    } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  });
+  ipcMain.handle('open-photos', async (e) => { if (!fromGame(e)) return false; await fs.promises.mkdir(photoDir(), { recursive: true }); return !(await shell.openPath(photoDir())); });
+  ipcMain.handle('toggle-fullscreen', (e) => { if (!fromGame(e)) return false; win.setFullScreen(!win.isFullScreen()); return win.isFullScreen(); });
+
   const desktop = { pin: server.pin, urls: server.urls, port: server.port, captureWindow: !flag('canvas-only'), fps: 60, maxMbit: +(arg('mbit') || 12) };
   win.webContents.on('did-finish-load', () => {
     win.webContents.executeJavaScript(`window.__desktop = ${JSON.stringify(desktop)}; import('/host/host.js').then(() => true)`).catch((e) => console.error('host.js:', e));
@@ -63,7 +79,7 @@ async function create() {
     const probe = `(async () => { const G = window.G; const ready = !!(G && G.renderer && G.ui && G.running !== undefined && window.__hostReady); if (!ready) return { ready, loading: document.querySelector('#loading')?.innerText?.slice(0, 80) || null, err: document.body.innerText.match(/Feeler[^\\n]*/)?.[0] || null };
       let cap = null; if (window.__desktop.captureWindow) { try { const s = await navigator.mediaDevices.getDisplayMedia({ video: true }); const t = s.getVideoTracks()[0]; cap = { label: t.label, w: t.getSettings().width, h: t.getSettings().height }; s.getTracks().forEach(x => x.stop()); } catch (e) { cap = { error: String(e) }; } }
       const gl = G.renderer.getContext(); const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-      return { ready, three: G.THREE.REVISION, preset: G.settings.preset, style: G.settings.artStyle, isMobile: G.isMobile, gl: gl.getParameter(gl.VERSION), gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null, webgpu: !!navigator.gpu, capture: cap, badge: document.querySelector('#streamBadge')?.textContent }; })()`;
+      return { ready, three: G.THREE.REVISION, preset: G.settings.preset, style: G.settings.artStyle, isMobile: G.isMobile, gl: gl.getParameter(gl.VERSION), gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null, webgpu: !!navigator.gpu, capture: cap, photo: window.desktopApp ? await window.desktopApp.savePhoto(G.renderer.domElement.toDataURL('image/png')) : 'keine Brücke', badge: document.querySelector('#streamBadge')?.textContent }; })()`;
     const finish = async (state) => { try { const img = await win.webContents.capturePage(); fs.writeFileSync(out.replace(/\.json$/, '') + '.png', img.toPNG()); } catch (e) { state.shot = String(e); }
       fs.writeFileSync(out, JSON.stringify({ ...state, seconds: Math.round((Date.now() - t0) / 1000), port: server.port, urls: server.urls, console: [...new Set(log)].slice(0, 12) }, null, 1)); app.quit(); };
     const tick = async () => { let state; try { state = await win.webContents.executeJavaScript(probe); } catch (e) { state = { ready: false, error: String(e) }; }

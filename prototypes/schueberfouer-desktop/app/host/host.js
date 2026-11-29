@@ -88,8 +88,24 @@ function badge() {
 }
 window.addEventListener('keydown', (e) => { if (e.code === 'F10' && el) el.style.opacity = el.style.opacity === '0' ? '1' : '0'; });
 
+// ---------------- Desktop-Extras ----------------
+// Foto-Dialog des Spiels um „Im Bilder-Ordner speichern“ ergänzen (nur in der Desktop-App)
+function photoButton() {
+  const api = window.desktopApp; if (!api?.savePhoto) return;
+  new MutationObserver(() => {
+    const img = document.querySelector('img[alt^="Foto vun"]'); if (!img || img.dataset.desk || !img.src.startsWith('data:image/')) return; img.dataset.desk = '1';
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap';
+    const save = document.createElement('button'); save.textContent = '💾 Am Biller-Dossier späicheren';
+    const open = document.createElement('button'); open.textContent = '📂 Dossier opmaachen'; open.onclick = () => api.openPhotos();
+    const note = document.createElement('p'); note.className = 'sub'; note.style.cssText = 'margin:8px 0 0;word-break:break-all';
+    save.onclick = async () => { save.disabled = true; const r = await api.savePhoto(img.src).catch((e) => ({ ok: false, error: String(e) }));
+      note.textContent = r.ok ? 'Gespäichert: ' + r.file : 'Späichere geet net: ' + r.error; if (!r.ok) save.disabled = false; };
+    row.append(save, open); img.after(row, note);
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
 (async () => {
-  const G = await waitGame(); badge();
+  const G = await waitGame(); badge(); photoButton();
   const es = new EventSource('/host/events');
   es.addEventListener('offer', async (e) => { const { id, sdp } = JSON.parse(e.data);
     try { const answer = await accept(G, id, sdp); await fetch('/host/answer', { method: 'POST', body: JSON.stringify({ id, sdp: answer }) }); }
