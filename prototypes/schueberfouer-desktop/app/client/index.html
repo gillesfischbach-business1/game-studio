@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="lb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Schueberfouer 2026 – Stream</title>
+<style>
+  :root { color-scheme: dark; --acc: #35f2e6; --ink: #05121a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #eafff9; font: 16px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+  #v { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #gate { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 30%, #0c3038, #030a10 70%); padding: 16px; z-index: 10; }
+  #gate form { width: min(420px, 100%); background: rgba(6, 24, 32, .9); border: 1px solid rgba(53, 242, 230, .45); border-radius: 16px; padding: 24px; display: grid; gap: 14px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .5px; } h1 small { display: block; font-size: 13px; font-weight: 400; opacity: .7; margin-top: 4px; }
+  label { font-size: 13px; opacity: .8; display: grid; gap: 6px; }
+  input { font: 600 28px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 10px; text-align: center; padding: 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .25); background: #02080c; color: #fff; width: 100%; }
+  button { font: 600 16px/1 inherit; padding: 14px; border-radius: 10px; border: 0; background: var(--acc); color: var(--ink); cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #msg { min-height: 1.4em; font-size: 14px; color: #ffb4a8; }
+  #msg.ok { color: #9dffcf; }
+  #hud { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); font: 12px/1 ui-monospace, Menlo, monospace; background: rgba(0, 0, 0, .55); padding: 5px 9px; border-radius: 8px; opacity: .75; pointer-events: none; z-index: 6; white-space: nowrap; }
+  #touch { position: fixed; inset: 0; z-index: 5; display: none; pointer-events: none; }
+  body.touch #touch { display: block; }
+  #stick { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); width: 132px; height: 132px; border-radius: 50%; border: 2px solid rgba(53, 242, 230, .6); background: rgba(4, 26, 34, .45); pointer-events: auto; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(53, 242, 230, .75); }
+  #btns { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 56px); gap: 10px; pointer-events: auto; }
+  #btns button, #top button { width: 56px; height: 56px; padding: 0; border-radius: 50%; background: rgba(4, 26, 34, .7); color: #eafff9; border: 2px solid rgba(53, 242, 230, .6); font-size: 18px; }
+  #btns button.big { background: #ffd166; color: #201400; border-color: #ffd166; font-weight: 800; }
+  #top { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(40px, env(safe-area-inset-top)); display: grid; gap: 10px; pointer-events: auto; }
+</style>
+</head>
+<body>
+<video id="v" autoplay playsinline></video>
+<div id="hud" hidden></div>
+<div id="touch">
+  <div id="top"><button data-k="Escape" aria-label="Menü">☰</button></div>
+  <div id="stick" aria-label="Laufen"><i></i></div>
+  <div id="btns">
+    <button data-k="KeyM" aria-label="Karte">🗺</button><button data-k="KeyJ" aria-label="Missionen">★</button><button data-k="KeyP" aria-label="Foto">📷</button>
+    <button data-k="Space" aria-label="Springen">⤒</button><button data-k="KeyV" aria-label="Kamera">👁</button><button data-k="KeyQ" aria-label="Kompass">🧭</button>
+    <span></span><span></span><button class="big" data-k="KeyE" aria-label="Benutzen">E</button>
+  </div>
+</div>
+<div id="gate">
+  <form id="f" autocomplete="off">
+    <h1>Schueberfouer 2026 <small>Stream vom Spiele-PC. Die PIN steht unten links im Spielfenster.</small></h1>
+    <label>PIN <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="8" required autofocus></label>
+    <button id="go" type="submit">Verbinden</button>
+    <div id="msg" role="status"></div>
+  </form>
+</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const video = $('#v'), gate = $('#gate'), msg = $('#msg'), hud = $('#hud');
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+let pc = null, dc = null, resource = null, statTimer = null, padTimer = null;
+const send = (m) => { if (dc && dc.readyState === 'open') dc.send(JSON.stringify(m)); };
+const say = (t, ok) => { msg.textContent = t; msg.className = ok ? 'ok' : ''; };
+
+async function connect(pin) {
+  say('Verbinde …', true); $('#go').disabled = true;
+  try {
+    pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    pc.addTransceiver('video', { direction: 'recvonly' }); pc.addTransceiver('audio', { direction: 'recvonly' });
+    dc = pc.createDataChannel('input', { ordered: true });
+    const ms = new MediaStream(); video.srcObject = ms;
+    pc.ontrack = (e) => { ms.addTrack(e.track); video.play().catch(() => {}); };
+    pc.onconnectionstatechange = () => { if (['failed', 'disconnected', 'closed'].includes(pc.connectionState)) lost('Verbindung getrennt.'); };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((r) => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 2500); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; });
+    const res = await fetch('/whep', { method: 'POST', headers: { 'Content-Type': 'application/sdp', Authorization: 'Bearer ' + pin }, body: pc.localDescription.sdp });
+    if (!res.ok) throw new Error(res.status === 401 ? 'Die PIN stimmt nicht.' : (await res.text()) || ('Fehler ' + res.status));
+    resource = res.headers.get('Location');
+    await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+    try { sessionStorage.setItem('pin', pin); } catch (e) { /* privates Fenster */ }
+    gate.hidden = true; gate.style.display = 'none'; hud.hidden = false; document.body.classList.toggle('touch', isTouch); bindInput(); stats();
+  } catch (e) { lost(e.message || String(e)); }
+}
+function lost(text) {
+  clearInterval(statTimer); clearInterval(padTimer); try { pc && pc.close(); } catch (e) { /* schon zu */ } pc = null; dc = null;
+  gate.hidden = false; gate.style.display = 'grid'; hud.hidden = true; document.body.classList.remove('touch'); $('#go').disabled = false; say(text);
+}
+function stats() {
+  let lastBytes = 0, lastT = 0;
+  statTimer = setInterval(async () => { if (!pc) return; let t = ''; const rep = await pc.getStats();
+    rep.forEach((s) => { if (s.type === 'inbound-rtp' && s.kind === 'video') { const mbit = lastT ? ((s.bytesReceived - lastBytes) * 8 / ((s.timestamp - lastT) / 1000) / 1e6) : 0; lastBytes = s.bytesReceived; lastT = s.timestamp;
+      t = `${s.frameWidth || video.videoWidth}×${s.frameHeight || video.videoHeight} · ${Math.round(s.framesPerSecond || 0)} fps · ${mbit.toFixed(1)} Mbit/s`; window.__stats = { w: s.frameWidth, h: s.frameHeight, fps: s.framesPerSecond, frames: s.framesDecoded, bytes: s.bytesReceived }; } });
+    hud.textContent = t || 'warte auf Bild …'; }, 1000);
+}
+
+// ---------------- Eingaben ----------------
+let bound = false;
+function bindInput() {
+  if (bound) return; bound = true;
+  const norm = (e) => { const r = video.getBoundingClientRect(); const vw = video.videoWidth || r.width, vh = video.videoHeight || r.height; const sc = Math.min(r.width / vw, r.height / vh); const w = vw * sc, h = vh * sc;
+    return { x: (e.clientX - r.left - (r.width - w) / 2) / w, y: (e.clientY - r.top - (r.height - h) / 2) / h }; };
+  addEventListener('keydown', (e) => { if (e.repeat) return; send({ t: 'kd', c: e.code }); if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'F1', 'F5'].includes(e.code)) e.preventDefault(); });
+  addEventListener('keyup', (e) => send({ t: 'ku', c: e.code }));
+  addEventListener('blur', () => { for (const c of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'Space']) send({ t: 'ku', c }); });
+  // Maus: Klick ins Bild fängt die Maus zum Umschauen (Esc gibt sie frei); ohne Fang = Klick auf Menüs
+  let down = null;
+  video.addEventListener('mousedown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  video.addEventListener('mouseup', (e) => { if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
+    if (document.pointerLockElement === video) return; if (moved < 6) { const p = norm(e); send({ t: 'cl', x: p.x, y: p.y }); } });
+  video.addEventListener('dblclick', () => video.requestPointerLock && video.requestPointerLock());
+  addEventListener('mousemove', (e) => { if (document.pointerLockElement === video) send({ t: 'mm', look: 1, dx: e.movementX, dy: e.movementY }); else if (down && (e.buttons & 1)) send({ t: 'mm', look: 1, dx: e.movementX, dy: e.movementY }); });
+  video.addEventListener('wheel', (e) => send({ t: 'wh', d: e.deltaY }), { passive: true });
+  video.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Touch: rechte Seite wischen = umschauen, tippen = klicken; linker Stick = laufen
+  const look = new Map();
+  video.addEventListener('touchstart', (e) => { for (const t of e.changedTouches) look.set(t.identifier, { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, t: performance.now() }); e.preventDefault(); }, { passive: false });
+  video.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) { const l = look.get(t.identifier); if (!l) continue; send({ t: 'mm', look: 1, dx: (t.clientX - l.x) * 1.6, dy: (t.clientY - l.y) * 1.6 }); l.x = t.clientX; l.y = t.clientY; } e.preventDefault(); }, { passive: false });
+  const tEnd = (e) => { for (const t of e.changedTouches) { const l = look.get(t.identifier); if (!l) continue; look.delete(t.identifier); if (Math.hypot(t.clientX - l.sx, t.clientY - l.sy) < 10 && performance.now() - l.t < 350) { const p = norm(t); send({ t: 'cl', x: p.x, y: p.y }); } } };
+  video.addEventListener('touchend', tEnd); video.addEventListener('touchcancel', tEnd);
+  const stick = $('#stick'), knob = stick.firstElementChild; let sid = null;
+  const sMove = (t) => { const r = stick.getBoundingClientRect(); let x = (t.clientX - r.left - r.width / 2) / (r.width / 2), y = (t.clientY - r.top - r.height / 2) / (r.height / 2); const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; }
+    knob.style.transform = `translate(${x * 38}px, ${y * 38}px)`; send({ t: 'mv', x: +x.toFixed(2), y: +(-y).toFixed(2) }); };
+  stick.addEventListener('touchstart', (e) => { sid = e.changedTouches[0].identifier; sMove(e.changedTouches[0]); e.preventDefault(); }, { passive: false });
+  stick.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (t.identifier === sid) sMove(t); e.preventDefault(); }, { passive: false });
+  const sEnd = (e) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; knob.style.transform = ''; send({ t: 'mv', x: 0, y: 0 }); } };
+  stick.addEventListener('touchend', sEnd); stick.addEventListener('touchcancel', sEnd);
+  for (const b of document.querySelectorAll('#touch button[data-k]')) { const c = b.dataset.k;
+    const dn = (e) => { send({ t: 'kd', c }); e.preventDefault(); }, up = (e) => { send({ t: 'ku', c }); e.preventDefault(); };
+    b.addEventListener('touchstart', dn, { passive: false }); b.addEventListener('touchend', up, { passive: false }); b.addEventListener('mousedown', dn); b.addEventListener('mouseup', up); }
+  padTimer = setInterval(() => { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p) : null; if (gp) send({ t: 'gp', a: gp.axes.map((v) => +v.toFixed(3)), b: gp.buttons.map((x) => x.pressed ? 1 : 0) }); }, 33);
+  addEventListener('pagehide', () => { if (resource) navigator.sendBeacon ? fetch(resource, { method: 'DELETE', keepalive: true }) : 0; });
+}
+
+$('#f').addEventListener('submit', (e) => { e.preventDefault(); connect($('#pin').value.trim()); });
+try { const p = new URLSearchParams(location.search).get('pin') || sessionStorage.getItem('pin'); if (p) { $('#pin').value = p; if (new URLSearchParams(location.search).has('pin')) connect(p); } } catch (e) { /* kein Speicher */ }
+</script>
+</body>
+</html>
