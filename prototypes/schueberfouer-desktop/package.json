@@ -1,0 +1,35 @@
+{
+  "name": "schueberfouer-desktop",
+  "version": "0.6.0",
+  "description": "Schueberfouer 2026 – Desktop-App für Windows mit Streaming an Browser im Heimnetz",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Schueberfouer Prototyp",
+  "main": "app/main.js",
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs",
+    "check": "node scripts/bundle.mjs --check",
+    "start": "electron .",
+    "server": "node app/server.js",
+    "dist:win": "electron-builder --win --x64",
+    "dist:linux": "electron-builder --linux dir --x64"
+  },
+  "devDependencies": {
+    "@fontsource/bungee": "5.3.0",
+    "@fontsource/creepster": "5.3.0",
+    "@fontsource/nunito": "5.3.0",
+    "@fontsource/oswald": "5.3.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "three": "0.187.0"
+  },
+  "build": {
+    "appId": "lu.schueberfouer.prototyp",
+    "productName": "Schueberfouer 2026",
+    "directories": { "output": "dist" },
+    "files": ["app/**/*", "package.json"],
+    "asar": false,
+    "win": { "target": [{ "target": "zip", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }], "signAndEditExecutable": false },
+    "portable": { "artifactName": "Schueberfouer-2026-portable.exe" }
+  }
+}

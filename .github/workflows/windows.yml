@@ -1,0 +1,61 @@
+name: Windows App
+
+# Builds the Schueberfouer desktop app (Electron) for Windows and uploads it as an artifact.
+on:
+  push:
+    branches: [main]
+    paths: ['prototypes/schueberfouer/**', 'prototypes/schueberfouer-desktop/**', '.github/workflows/windows.yml']
+  pull_request:
+    branches: [main]
+    paths: ['prototypes/schueberfouer/**', 'prototypes/schueberfouer-desktop/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows app
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: prototypes/schueberfouer-desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: prototypes/schueberfouer-desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Bundle the game (offline, vendored three.js and fonts)
+        run: npm run bundle
+
+      - name: Check server and app scripts
+        run: |
+          node --check app/server.js
+          node --check app/main.js
+          node scripts/bundle.mjs --check
+
+      - name: Build Windows packages
+        run: npx electron-builder --win --x64 --publish never
+
+      - name: Upload portable app
+        uses: actions/upload-artifact@v7
+        with:
+          name: schueberfouer-windows-portable
+          path: prototypes/schueberfouer-desktop/dist/Schueberfouer-2026-portable.exe
+          if-no-files-found: error
+
+      - name: Upload zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: schueberfouer-windows-zip
+          path: prototypes/schueberfouer-desktop/dist/*.zip
+          if-no-files-found: error
