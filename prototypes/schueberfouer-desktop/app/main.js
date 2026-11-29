@@ -18,8 +18,11 @@ const flag = (name) => process.argv.includes(`--${name}`);
 let win = null, server = null;
 
 async function create() {
-  server = await startServer({ appDir: __dirname, port: arg('port') !== undefined ? +arg('port') : 8765, pin: arg('pin') })
-    .catch(async (e) => { if (e.code !== 'EADDRINUSE') throw e; return startServer({ appDir: __dirname, port: 0, pin: arg('pin') }); });   // Port belegt: freien nehmen
+  // Standard: nur lokal. Der Server hört dann allein auf diesem Rechner (127.0.0.1), nichts ist im Netz erreichbar.
+  // Streaming an andere Geräte gibt es nur mit dem Schalter --stream.
+  const stream = flag('stream'); const host = stream ? '0.0.0.0' : '127.0.0.1';
+  server = await startServer({ appDir: __dirname, host, port: arg('port') !== undefined ? +arg('port') : 8765, pin: arg('pin') })
+    .catch(async (e) => { if (e.code !== 'EADDRINUSE') throw e; return startServer({ appDir: __dirname, host, port: 0, pin: arg('pin') }); });   // Port belegt: freien nehmen
 
   win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 960, minHeight: 540, backgroundColor: '#05030f', title: 'Schueberfouer 2026', autoHideMenuBar: true, show: !flag('hidden'),
@@ -63,14 +66,14 @@ async function create() {
   ipcMain.handle('open-photos', async (e) => { if (!fromGame(e)) return false; await fs.promises.mkdir(photoDir(), { recursive: true }); return !(await shell.openPath(photoDir())); });
   ipcMain.handle('toggle-fullscreen', (e) => { if (!fromGame(e)) return false; win.setFullScreen(!win.isFullScreen()); return win.isFullScreen(); });
 
-  const desktop = { pin: server.pin, urls: server.urls, port: server.port, captureWindow: !flag('canvas-only'), fps: 60, maxMbit: +(arg('mbit') || 12) };
+  const desktop = { stream, pin: server.pin, urls: server.urls, port: server.port, captureWindow: !flag('canvas-only'), fps: 60, maxMbit: +(arg('mbit') || 12) };
   win.webContents.on('did-finish-load', () => {
     win.webContents.executeJavaScript(`window.__desktop = ${JSON.stringify(desktop)}; import('/host/host.js').then(() => true)`).catch((e) => console.error('host.js:', e));
   });
   const q = arg('quality') || 'ultra';
   await win.loadURL(`${origin}/game/index.html?q=${encodeURIComponent(q)}&desktop=1`);
   if (flag('fullscreen')) win.setFullScreen(true);
-  console.log(`Schueberfouer läuft. Stream: ${server.urls.join('  ') || '(keine Netzwerkadresse)'}  PIN ${server.pin}`);
+  console.log(stream ? `Schueberfouer läuft. Stream: ${server.urls.join('  ') || '(keine Netzwerkadresse)'}  PIN ${server.pin}` : 'Schueberfouer läuft (nur lokal, kein Streaming).');
 
   // Selbsttest für die Entwicklung: Zustand in eine Datei schreiben und beenden
   if (arg('selftest')) {

@@ -1,4 +1,9 @@
-# Schueberfouer 2026 – Desktop-App für Windows mit Streaming (Prototyp)
+# Schueberfouer 2026 – Desktop-App für Windows (Prototyp)
+
+> **Entscheidung des Nutzers (2026-11-29):** Das Spiel läuft **nur lokal**. Das Streaming vom eigenen PC ist deshalb
+> standardmäßig **aus**: Die App ist im Netz nicht erreichbar und zeigt weder Adresse noch PIN. Der Streaming-Code
+> bleibt als Experiment erhalten und lässt sich nur mit dem Schalter `--stream` einschalten. Alles, was unten zum
+> Streaming steht, gilt nur mit diesem Schalter.
 
 **Status:** in Arbeit. Die App baut und startet; das Streaming ist im Test-Browser Ende-zu-Ende geprüft.
 Auf einem echten Windows-PC ist noch nichts getestet.
@@ -43,7 +48,7 @@ node tests/stream-e2e.cjs   # Streaming-Test (braucht Playwright mit Chromium)
 Fertige Windows-Pakete baut auch GitHub Actions (`.github/workflows/windows.yml`); sie liegen dort als Artefakte
 `schueberfouer-windows-portable` (eine einzelne `.exe`) und `schueberfouer-windows-zip`.
 
-Schalter der App: `--quality=low|mid|high|ultra` (Standard `ultra`), `--fullscreen`, `--port=8765`, `--pin=1234`,
+Schalter der App: `--stream` (Streaming einschalten, sonst nur lokal), `--quality=low|mid|high|ultra` (Standard `ultra`), `--fullscreen`, `--port=8765`, `--pin=1234`,
 `--mbit=12` (Bitrate des Streams), `--canvas-only` (nur 3D-Bild streamen).
 
 ## Spielen und Streamen (für Nutzer)

@@ -105,7 +105,9 @@ function photoButton() {
 }
 
 (async () => {
-  const G = await waitGame(); badge(); photoButton();
+  const G = await waitGame(); photoButton();
+  if (!D.stream) { window.__hostState = { viewers: 0, videoKind: 'off', total: 0 }; window.__hostReady = true; return; }   // nur lokal: kein Streaming
+  badge();
   const es = new EventSource('/host/events');
   es.addEventListener('offer', async (e) => { const { id, sdp } = JSON.parse(e.data);
     try { const answer = await accept(G, id, sdp); await fetch('/host/answer', { method: 'POST', body: JSON.stringify({ id, sdp: answer }) }); }
