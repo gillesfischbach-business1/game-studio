@@ -9,6 +9,7 @@
   "scripts": {
     "bundle": "node scripts/bundle.mjs",
     "check": "node scripts/bundle.mjs --check",
+    "dist:itch": "node scripts/itch.mjs",
     "start": "electron .",
     "server": "node app/server.js",
     "dist:win": "electron-builder --win --x64",

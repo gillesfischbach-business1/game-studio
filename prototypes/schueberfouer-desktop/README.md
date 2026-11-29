@@ -63,6 +63,23 @@ Schalter der App: `--stream` (Streaming einschalten, sonst nur lokal), `--qualit
 5. Fotos (Taste im Spiel): Im Foto-Fenster legt „Am Biller-Dossier späicheren“ das Bild unter
    `Bilder\Schueberfouer 2026` ab.
 
+## Web-Paket für itch.io
+
+Entscheidung des Nutzers (2026-11-29): Veröffentlichung als Browser-Spiel auf itch.io. Das Spiel läuft dort lokal im
+Browser jedes Besuchers; es wird nichts gestreamt.
+
+```
+npm run bundle && npm run dist:itch     # -> dist/schueberfouer-2026-itch.zip (ca. 16 MB, 144 Dateien)
+```
+
+Das Skript prüft die Grenzen von itch.io (1000 Dateien, 500 MB entpackt, 200 MB je Datei). GitHub Actions baut das
+Paket als Artefakt `schueberfouer-itch-web`. Einstellungen auf itch.io: „Kind of project" = HTML, Datei hochladen und
+„This file will be played in the browser" ankreuzen, Größe 1280 × 720, „Fullscreen button" und „Mobile friendly" an.
+
+Geprüft: entpackt in einem Unterordner, in einem Frame von einer anderen Adresse geladen (so bindet itch.io Spiele
+ein): Spiel startet, keine Fehler, keine fehlenden Dateien, keine Zugriffe ins Internet, Spielstand-Speicher
+funktioniert. Nicht geprüft: die echte itch.io-Seite, Maus-Fangen und Vollbild dort.
+
 ## Sicherheit
 - Zuschauer brauchen die PIN; nach fünf falschen Versuchen wird die Adresse 30 Sekunden gesperrt.
 - Das Spiel selbst und die Host-Schnittstellen sind nur vom PC aus erreichbar, nicht aus dem Netz.

@@ -1,4 +1,4 @@
-name: Windows App
+name: Windows App and Web Package
 
 # Builds the Schueberfouer desktop app (Electron) for Windows and uploads it as an artifact.
 on:
@@ -58,4 +58,37 @@ jobs:
         with:
           name: schueberfouer-windows-zip
           path: prototypes/schueberfouer-desktop/dist/*.zip
+          if-no-files-found: error
+
+  itch:
+    name: Build itch.io web package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prototypes/schueberfouer-desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: prototypes/schueberfouer-desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Bundle the game and build the itch.io zip
+        run: |
+          npm run bundle
+          npm run dist:itch
+
+      # The artifact is a zip that contains the itch.io zip: unpack once, upload the inner file to itch.io.
+      - name: Upload itch.io package
+        uses: actions/upload-artifact@v7
+        with:
+          name: schueberfouer-itch-web
+          path: prototypes/schueberfouer-desktop/dist/schueberfouer-2026-itch.zip
           if-no-files-found: error
