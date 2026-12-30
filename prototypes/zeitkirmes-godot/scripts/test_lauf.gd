@@ -45,6 +45,78 @@ func _zielen(punkt: Vector3, kaliber: String) -> void:
 			v = n[1]
 		soll += punkt - pos
 
+func _blick(von: Vector3, auf: Vector3) -> void:
+	spiel.kamera.position = von
+	var d := (auf - von).normalized()
+	spiel.yaw = atan2(-d.x, -d.z)
+	spiel.pitch = asin(d.y)
+
+func _staende_pruefen() -> void:
+	var st: Staende = spiel.staende
+	_pruefe("11 Stände (sind %d)" % st.liste.size(), st.liste.size() == 11)
+	var fehlend := []
+	for id in load("res://data/dialog_staende.json").data:
+		if not ResourceLoader.exists("res://assets/stimme/staende/%s.wav" % id):
+			fehlend.append(id)
+	_pruefe("Alle Sprachdateien da %s" % [fehlend], fehlend.is_empty())
+	_blick(Vector3(0, 1.72, 13.0), Vector3(0, 2.0, 30.0))
+	await _warte(1.0)
+	await _bild("06_gasse")
+	var nr := 0
+	for s in st.liste:
+		var id: String = s.def.id
+		var vor := 1.0 if s.pos.x < 0.0 else -1.0
+		_blick(Vector3(s.pos.x + vor * 4.6, 1.72, s.pos.z - 1.2), s.pos + Vector3(0, 2.3, 0))
+		await _warte(0.7)
+		if nr < 3 or id == "lux":
+			await _bild("07_stand_" + id)
+		_blick(Vector3(s.pos.x + vor * 3.0, 1.72, s.pos.z), s.pos + Vector3(0, 1.6, 0))
+		await _warte(0.2)
+		_pruefe("%s: in Reichweite" % id, st.nah() == id)
+		st.oeffnen(id)
+		st.regler.value = float(s.def.guess.value)
+		if nr == 0:
+			await _warte(0.5)
+			await _bild("08_frage")
+		st.schaetzen(id)
+		_pruefe("%s: richtiger Tipp wird erkannt" % id, st.ergebnis == "richtig")
+		if nr == 0:
+			await _warte(0.5)
+			await _bild("09_fakten")
+		st._sichtweisen(s)
+		_pruefe("%s: %d Sichtweisen und unentschieden" % [id, s.def.views.size()], st.wahl.size() == s.def.views.size() + 1)
+		_pruefe("%s: nichts vorausgewählt" % id, not st.wahl.any(func(c): return c.button_pressed))
+		st.notieren(id, 3)
+		_pruefe("%s: ohne Auswahl kein Stempel" % id, not st.notiert.has(id))
+		st.wahl[nr % st.wahl.size()].button_pressed = true
+		st.notieren(id, 4)
+		_pruefe("%s: notiert" % id, st.notiert.has(id))
+		if nr == 0:
+			await _warte(0.5)
+			await _bild("10_sichtweisen")
+		st.schliessen()
+		nr += 1
+	_pruefe("11 Stempel", st.notiert.size() == 11)
+	_blick(Vector3(0, 1.72, 55.0), Vector3(0, 2.0, 62.0))
+	await _warte(1.0)
+	await _bild("11_stilles_zelt")
+	_blick(Vector3(0, 1.72, 58.0), Vector3(0, 1.4, 63.0))
+	_pruefe("Stilles Zelt in Reichweite", st.nah() == "zelt")
+	st.oeffnen("zelt")
+	await _warte(0.5)
+	await _bild("12_zelt_text")
+	for i in 5:
+		st.anzuenden()
+	st.schliessen()
+	_pruefe("5 Lichter brennen", st.kerzen == 5)
+	await _warte(0.5)
+	await _bild("13_lichter")
+	# Bildrate ohne gleichzeitiges Speichern von Bildern messen
+	for ort in [["Start_Gasse", 13.0, 30.0], ["Mitte_Gasse", 30.0, 50.0], ["Zelt", 55.0, 62.0]]:
+		_blick(Vector3(0, 1.72, ort[1]), Vector3(0, 2.0, ort[2]))
+		await _warte(4.0)
+		print("BILDRATE_", ort[0], " ", Engine.get_frames_per_second())
+
 func _lauf() -> void:
 	await _warte(2.0)
 	await _bild("01_festplatz")
@@ -99,5 +171,6 @@ func _lauf() -> void:
 	await _warte(2.0)
 	await _bild("05_uebersicht")
 	print("BILDRATE ", Engine.get_frames_per_second())
+	await _staende_pruefen()
 	print("ERGEBNIS Fehler: ", fehler)
 	get_tree().quit(1 if fehler > 0 else 0)

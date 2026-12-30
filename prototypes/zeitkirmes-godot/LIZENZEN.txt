@@ -7,8 +7,8 @@ Piper selbst wird nicht mitgeliefert.
 
 Texturen und Himmel: Poly Haven (https://polyhaven.com), CC0 1.0.
 
-Figur: Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox),
-Male_Adult_01, Texturen verkleinert. Lizenz:
+Figuren: Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox),
+Male_Adult_01 bis 06, Texturen verkleinert. Lizenz:
 
 MIT License
 

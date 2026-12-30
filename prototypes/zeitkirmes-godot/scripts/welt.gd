@@ -66,7 +66,7 @@ static func licht(eltern: Node3D, pos: Vector3, farbe: Color, energie: float, re
 
 func _ready() -> void:
 	_himmel()
-	kasten(self, Vector3(90, 0.2, 90), foto_material("cobblestone_floor_08", Vector3(0.35, 0.35, 0.35), Color(0.75, 0.75, 0.8)), Vector3(0, -0.1, 0))
+	kasten(self, Vector3(90, 0.2, 140), foto_material("cobblestone_floor_08", Vector3(0.35, 0.35, 0.35), Color(0.75, 0.75, 0.8)), Vector3(0, -0.1, 20))
 	_riesenrad(Vector3(9, 0, -34))
 	_bude(Vector3(-10, 0, -6), 0.9, Color(0.16, 0.45, 0.62))
 	_bude(Vector3(10, 0, -5), -0.9, Color(0.55, 0.38, 0.1))

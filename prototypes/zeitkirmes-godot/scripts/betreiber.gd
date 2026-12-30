@@ -6,6 +6,12 @@ extends Node3D
 signal spricht(untertitel: String)
 
 var blickziel: Node3D
+## Vor add_child setzen: Figurdatei, Texturkürzel und Ordner der Sprachdateien.
+var figur_datei := "res://assets/figur/betreiber.fbx"
+var kuerzel := "m002"
+var stimmen := "res://assets/stimme/"
+## Ab dieser Entfernung wird die Figur weder gezeichnet noch bewegt (0 = immer).
+var sichtweite := 0.0
 var _skelett: Skeleton3D
 var _koerper: MeshInstance3D
 var _stimme: AudioStreamPlayer3D
@@ -19,8 +25,9 @@ var _zeit := 0.0
 var _blinzeln := 2.0
 
 func _ready() -> void:
-	_texte = load("res://data/dialog.json").data
-	var figur: Node = load("res://assets/figur/betreiber.fbx").instantiate()
+	_texte = load("res://data/dialog.json").data.duplicate()
+	_texte.merge(load("res://data/dialog_staende.json").data)
+	var figur: Node = load(figur_datei).instantiate()
 	add_child(figur)
 	_skelett = figur.find_children("*", "Skeleton3D", true, false)[0]
 	_koerper = figur.find_children("*", "MeshInstance3D", true, false)[0]
@@ -33,18 +40,18 @@ func _ready() -> void:
 		_ruhe[name] = _skelett.get_bone_pose_rotation(i)
 	_bus = AudioServer.bus_count
 	AudioServer.add_bus(_bus)
-	AudioServer.set_bus_name(_bus, "Stimme")
+	AudioServer.set_bus_name(_bus, "Stimme%d" % _bus)
 	_stimme = AudioStreamPlayer3D.new()
-	_stimme.bus = "Stimme"
+	_stimme.bus = "Stimme%d" % _bus
 	_stimme.position = Vector3(0, 1.62, 0.15)
 	_stimme.unit_size = 6.0
 	_stimme.finished.connect(func(): spricht.emit(""))
 	add_child(_stimme)
 
 func _materialien() -> void:
-	var p := "res://assets/figur/m002_"
+	var p := "res://assets/figur/%s_" % kuerzel
 	for i in _koerper.mesh.get_surface_count():
-		var art: String = _koerper.mesh.surface_get_material(i).resource_name.trim_prefix("m002_")
+		var art: String = _koerper.mesh.surface_get_material(i).resource_name.trim_prefix(kuerzel + "_")
 		var m := StandardMaterial3D.new()
 		if art == "opacity":
 			m.albedo_texture = load(p + "opacity_color.png")
@@ -80,7 +87,7 @@ func spricht_gerade() -> bool:
 func sage(id: String, vorrang := false) -> bool:
 	if _stimme.playing and not vorrang:
 		return false
-	_stimme.stream = load("res://assets/stimme/%s.wav" % id)
+	_stimme.stream = load(stimmen + "%s.wav" % id)
 	_stimme.play()
 	spricht.emit(_texte[id])
 	return true
@@ -90,6 +97,10 @@ func _forme(name: String, wert: float) -> void:
 		_koerper.set_blend_shape_value(_formen[name], clampf(wert, 0.0, 1.0))
 
 func _process(delta: float) -> void:
+	if sichtweite > 0.0 and blickziel:
+		visible = global_position.distance_to(blickziel.global_position) < sichtweite
+		if not visible:
+			return
 	_zeit += delta
 	# Mund: Öffnung nach Lautstärke, Lippenform wechselt laufend (keine echte Lauterkennung)
 	var laut := 0.0

@@ -1,4 +1,4 @@
-# Bausteine für die elf Stände (noch nicht ins Spiel eingebaut)
+# Elf Stände und stilles Zelt (eingebaut in `scripts/staende.gd`)
 
 - `staende.json`: Inhalte, Schätzfragen, Fakten, Sichtweisen, Quellen und stilles Zelt.
 - `dialog_staende.json`: gesprochene Sätze der Betreiber.

@@ -12,6 +12,7 @@ var betreiber: Betreiber
 var kamera: Camera3D
 var gewehr: Node3D
 var tafel: Label3D
+var staende: Staende
 
 var yaw := 0.0
 var pitch := 0.03
@@ -55,6 +56,10 @@ func _ready() -> void:
 	add_child(kamera)
 	betreiber.blickziel = kamera
 	betreiber.spricht.connect(func(text): _untertitel.text = text)
+	staende = Staende.new()
+	staende.kamera = kamera
+	add_child(staende)
+	staende.untertitel.connect(func(text): _untertitel.text = text)
 	_gewehr_bauen()
 	_tafel_bauen()
 	_oberflaeche()
@@ -166,7 +171,7 @@ func _pause(an: bool) -> void:
 	get_tree().paused = an
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for kind in get_children():
-		if kind is Welt or kind is Bude or kind is Betreiber:
+		if kind is Welt or kind is Bude or kind is Betreiber or kind is Staende:
 			kind.process_mode = Node.PROCESS_MODE_PAUSABLE
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if an else Input.MOUSE_MODE_CAPTURED
 
@@ -231,6 +236,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.is_action_pressed("ui_cancel"):
 			_pause(false)
 		return
+	# Solange ein Stand offen ist, gehört die Eingabe dem Bedienfeld
+	if staende.offen != "":
+		if e.is_action_pressed("ui_cancel"):
+			staende.schliessen()
+		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var f := 0.0012 if amGewehr else 0.0025
 		yaw -= e.relative.x * f
@@ -250,6 +260,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_E:
 				if not amGewehr and _nah_am_tresen():
 					gewehr_nehmen(true)
+				elif not amGewehr and staende.nah() != "":
+					redet = false
+					staende.oeffnen(staende.nah())
 			KEY_R:
 				nachladen()
 			KEY_Q:
@@ -279,7 +292,7 @@ func _process(delta: float) -> void:
 		rueckstoss -= s
 	gewehr.position.z = lerpf(gewehr.position.z, -0.12, delta * 10.0)
 	bude.wind = Vector3(sin(_uhr * 0.13) * 1.4 + sin(_uhr * 0.37) * 0.5, 0, 0)
-	if not amGewehr:
+	if not amGewehr and staende.offen == "":
 		_gehen(delta)
 	if not _begruesst and kamera.position.distance_to(TRESEN) < 6.0:
 		_begruesst = betreiber.sage("gruss_%d" % (1 if randf() < 0.5 else 2))
@@ -290,6 +303,16 @@ func _process(delta: float) -> void:
 	kamera.fov = lerpf(kamera.fov, 52.0 if amGewehr else 68.0, delta * 5.0)
 	_anzeigen()
 
+func _ziel_hinweis() -> String:
+	if _nah_am_tresen():
+		return "\nE: Gewehr nehmen"
+	var id := staende.nah()
+	if id == "zelt":
+		return "\nE: Das stille Zelt betreten"
+	if id != "":
+		return "\nE: %s" % staende.stand(id).def.name
+	return "\nVorn: die Schützenbude. Hinter dir: die elf Stände und das stille Zelt."
+
 func _gehen(delta: float) -> void:
 	var e := Vector2(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
@@ -299,10 +322,11 @@ func _gehen(delta: float) -> void:
 	var tempo := 6.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 3.2
 	var schritt := Basis(Vector3.UP, yaw) * Vector3(e.x, 0, e.y).normalized() * tempo * delta
 	kamera.position.x = clampf(kamera.position.x + schritt.x, -7.0, 7.0)
-	kamera.position.z = clampf(kamera.position.z + schritt.z, TRESEN.z, 16.0)
+	kamera.position.z = clampf(kamera.position.z + schritt.z, TRESEN.z, 60.0)
 
 func _anzeigen() -> void:
 	_kreuz.visible = amGewehr
+	_hinweis.visible = staende.offen == ""
 	var w := bude.wind.x
 	var wind := "%.1f m/s %s" % [absf(w), "nach rechts" if w > 0.0 else "nach links"]
 	var mag := "lädt …" if laden > 0.0 else "%d von %d" % [munition, MAGAZIN]
@@ -312,4 +336,4 @@ func _anzeigen() -> void:
 	elif amGewehr:
 		_hinweis.text = "Linke Maustaste: schiessen · R: nachladen · Q: Kaliber wechseln\nF: reden · Esc: Gewehr hinlegen"
 	else:
-		_hinweis.text = "WASD: gehen · Maus: umsehen · F: reden · Esc: Pause" + ("\nE: Gewehr nehmen" if _nah_am_tresen() else "\nGeh nach vorn zur Schützenbude.")
+		_hinweis.text = "WASD: gehen · Maus: umsehen · F: reden · Esc: Pause" + _ziel_hinweis() + "\nStempel: %d von %d" % [staende.notiert.size(), staende.liste.size()]
