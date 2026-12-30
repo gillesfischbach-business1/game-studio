@@ -1,0 +1,22 @@
+{
+  "gruss_1": "Guten Abend! Komm ruhig näher. Die Schützenbude ist offen.",
+  "gruss_2": "Ah, ein neues Gesicht! Lust auf ein paar Schüsse?",
+  "start": "Sechs Kugeln im Magazin. Geschossen wird nur auf Enten, Scheiben, Ballons und Stofftiere.",
+  "ente": "Die Ente hat gesessen. Sauber!",
+  "holz": "Holz getroffen. Das hört man gern.",
+  "ballon": "Peng! Ein Ballon weniger.",
+  "stoff": "Da fällt das Stofftier. Der Preis gehört dir!",
+  "daneben_1": "Knapp daneben. Die Kugel fällt ein Stück, halt etwas höher.",
+  "daneben_2": "Achte auf den Wind. Schau dir die Ballons an.",
+  "leer": "Das Magazin ist leer. Einmal nachladen, bitte.",
+  "kork": "Die Korkkugel. Sie fliegt langsamer, schlägt aber kräftiger ein.",
+  "diabolo": "Das Diabolo. Schnell und flach, aber leicht.",
+  "abgeraeumt": "Alles abgeräumt! Ich stelle neu auf.",
+  "tschuess": "Schönen Abend noch. Komm wieder!",
+  "frage_bude": "Wie funktioniert die Bude?",
+  "antwort_bude": "Du nimmst das Gewehr am Tresen. Die Kugel fällt unterwegs, der Wind schiebt sie zur Seite, und nach jedem Schuss zieht der Lauf nach oben.",
+  "frage_kirmes": "Was ist das für eine Kirmes?",
+  "antwort_kirmes": "Das ist die Zeitkirmes. Sie blickt auf das Jahr 2026 zurück. Bald stehen hier noch mehr Stände. Was du davon hältst, entscheidest du selbst.",
+  "frage_stimme": "Bist du ein echter Mensch?",
+  "antwort_stimme": "Nein. Ich bin eine Spielfigur, und meine Stimme wurde künstlich erzeugt."
+}

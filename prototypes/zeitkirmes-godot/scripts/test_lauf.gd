@@ -1,0 +1,103 @@
+extends Node
+## Automatischer Durchlauf: schiesst auf Ziele, prüft Treffer, macht Bilder.
+## Aufruf: godot --path . -- --test=<Bilderordner>  (oder nur --test)
+
+var spiel: Node
+var ordner := "user://"
+var fehler := 0
+
+func _ready() -> void:
+	spiel = get_parent()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--test="):
+			ordner = a.trim_prefix("--test=")
+	_lauf.call_deferred()
+
+func _warte(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func _bild(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var fehlercode := get_viewport().get_texture().get_image().save_png(ordner.path_join(name + ".png"))
+	print("BILD ", name, " ", fehlercode)
+
+func _pruefe(was: String, ok: bool) -> void:
+	print(("OK     " if ok else "FEHLER ") + was)
+	if not ok:
+		fehler += 1
+
+## Richtung suchen, mit der die Kugel trotz Fall und Wind den Punkt trifft.
+func _zielen(punkt: Vector3, kaliber: String) -> void:
+	var k: Dictionary = Ballistik.KALIBER[kaliber]
+	var cam: Camera3D = spiel.kamera
+	var soll := punkt
+	for versuch in 8:
+		var d := (soll - cam.position).normalized()
+		spiel.yaw = atan2(-d.x, -d.z)
+		spiel.pitch = asin(d.y)
+		var r := (Basis.from_euler(Vector3(spiel.pitch, spiel.yaw, 0)) * Vector3.FORWARD)
+		r = (r + Vector3(0, 0.012, 0)).normalized()
+		var pos: Vector3 = cam.position + r * 0.7 + Vector3(0, -0.05, 0)
+		var v: Vector3 = r * k.v
+		while pos.z > punkt.z and v.z < 0.0:
+			var n := Ballistik.schritt(pos, v, spiel.bude.wind, k.drag, 0.002)
+			pos = n[0]
+			v = n[1]
+		soll += punkt - pos
+
+func _lauf() -> void:
+	await _warte(2.0)
+	await _bild("01_festplatz")
+	spiel.gewehr_nehmen(true)
+	await _warte(2.0)
+	await _bild("02_am_tresen")
+	_pruefe("Gewehr in der Hand, 6 Kugeln", spiel.amGewehr and spiel.munition == 6)
+
+	spiel.kaliber = "6"
+	var bude: Bude = spiel.bude
+	var geprueft := 0
+	for art in ["holz", "stoff", "holz"]:
+		for z in bude.ziele:
+			if z.art != art or z.unten:
+				continue
+			_zielen(bude.to_global(bude.mitte_von(z)), "6")
+			await _warte(0.1)
+			spiel.feuern()
+			await _warte(1.0)
+			_pruefe("%s getroffen und gefallen" % art, z.unten)
+			geprueft += 1
+			break
+	await _bild("03_nach_treffern")
+	_pruefe("Punkte = 200 (ist %d)" % bude.punkte, bude.punkte >= 200)
+	_pruefe("Magazin 3 (ist %d)" % spiel.munition, spiel.munition == 6 - geprueft)
+	spiel.nachladen()
+	await _warte(1.7)
+	_pruefe("Nachgeladen", spiel.munition == 6)
+
+	spiel.kaliber = "4.5"
+	spiel.pitch = 0.6
+	spiel.yaw = 0.0
+	await _warte(0.1)
+	var vorher := bude.punkte
+	spiel.feuern()
+	await _warte(2.3)
+	_pruefe("Schuss in die Luft zählt nicht", bude.punkte == vorher and bude.geschosse.is_empty())
+
+	spiel.gewehr_nehmen(false)
+	var b: Betreiber = spiel.betreiber
+	spiel.kamera.position = b.position + Vector3(-0.55, 1.62, 1.35)
+	var d: Vector3 = (b.position + Vector3(0, 1.45, 0) - spiel.kamera.position).normalized()
+	spiel.yaw = atan2(-d.x, -d.z)
+	spiel.pitch = asin(d.y)
+	b.sage("antwort_kirmes", true)
+	await _warte(1.3)
+	_pruefe("Betreiber spricht", b.spricht_gerade())
+	await _bild("04_budenbetreiber")
+	spiel.kamera.position = Vector3(1.5, 1.72, 4.0)
+	spiel.yaw = 0.15
+	spiel.pitch = 0.12
+	await _warte(2.0)
+	await _bild("05_uebersicht")
+	print("BILDRATE ", Engine.get_frames_per_second())
+	print("ERGEBNIS Fehler: ", fehler)
+	get_tree().quit(1 if fehler > 0 else 0)
