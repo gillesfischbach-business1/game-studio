@@ -253,8 +253,8 @@ func _oberflaeche() -> void:
 	_tafel = PanelContainer.new()
 	_tafel.anchor_left = 0.2
 	_tafel.anchor_right = 0.8
-	_tafel.anchor_top = 0.05
-	_tafel.anchor_bottom = 0.8
+	_tafel.anchor_top = 0.03
+	_tafel.anchor_bottom = 0.84
 	var kasten := StyleBoxFlat.new()
 	kasten.bg_color = Color(0.05, 0.04, 0.09, 0.94)
 	kasten.set_corner_radius_all(14)
@@ -399,9 +399,16 @@ func _sichtweisen(s: Dictionary) -> void:
 	gewicht.min_value = 1
 	gewicht.max_value = 5
 	gewicht.value = bisher.get("gewicht", 3)
-	_inhalt.add_child(gewicht)
+	var zeile := HBoxContainer.new()
+	zeile.add_theme_constant_override("separation", 16)
+	_inhalt.add_child(zeile)
+	gewicht.custom_minimum_size.x = 110
+	zeile.add_child(gewicht)
 	var meldung := _zeile("Bereits notiert." if not bisher.is_empty() else "", 18, Color(0.6, 1, 0.65))
-	_knopf("Notieren", func(): notieren(offen, int(gewicht.value), meldung))
+	var ok := _knopf("Notieren", func(): notieren(offen, int(gewicht.value), meldung))
+	_inhalt.remove_child(ok)
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	zeile.add_child(ok)
 	_knopf("Schliessen (Esc)", schliessen)
 	if bisher.is_empty():
 		s.betreiber.sage(str(def.id) + "_meinung", true)

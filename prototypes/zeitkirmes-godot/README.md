@@ -17,7 +17,7 @@ Q Kaliber wechseln · F reden (dann 1–3) · E an einem Stand mitmachen · Esc 
 ## Stand und Grenzen
 - Der Mund bewegt sich nach der Lautstärke, nicht nach den einzelnen Lauten.
 - Automatischer Testlauf (30.12.2026, GTX 770): alle Stände, Stempel und das Zelt ohne Fehler,
-  41 bis 54 Bilder pro Sekunde. Bedienung mit Maus und Tastatur ist noch nicht von Hand geprüft.
+  je nach Lauf 37 bis 62 Bilder pro Sekunde in der Gasse. Bedienung mit Maus und Tastatur ist noch nicht von Hand geprüft.
   Im Testlauf gab es kein Audiogerät, der Klang ist also ungehört.
 - Stempel und Ansichten werden nicht gespeichert; beim Beenden sind sie weg.
 - Noch nicht dabei: Fahrten, Ein-Leben-Modus, Speichern, Regen.
