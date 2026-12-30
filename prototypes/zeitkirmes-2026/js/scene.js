@@ -1,6 +1,9 @@
 // 3D-Festplatz: Licht, Boden, Buden, Fahrgeschäfte, Menschenmenge, Feuerwerk.
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { pass, reflector, uniform, mx_noise_float, positionWorld, smoothstep, vec2 } from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createPeople } from './people.js';
+import { createShooting } from './shooting.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { STALLS, QUIET } from './content.js';
 
@@ -40,16 +43,46 @@ function bulbString(a, b, n, sag, colors, parent) {
   }
 }
 
+const TEX = {};
+async function loadTextures() {
+  const loader = new THREE.TextureLoader();
+  const load = async (file, repeat, srgb) => {
+    const t = await loader.loadAsync(new URL('../assets/tex/' + file, import.meta.url).href);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  await Promise.all([['ground', 'cobblestone_floor_08', 70], ['wood', 'brown_planks_05', 2], ['cloth', 'fabric_pattern_07', 4], ['metal', 'metal_plate', 1]].map(async ([key, name, rep]) => {
+    const [map, normalMap, roughnessMap] = await Promise.all([load(name + '_diff.jpg', rep, true), load(name + '_nor.jpg', rep), load(name + '_rough.jpg', rep)]);
+    TEX[key] = { map, normalMap, roughnessMap };
+  }));
+  const night = await loader.loadAsync(new URL('../assets/tex/night.jpg', import.meta.url).href);
+  night.mapping = THREE.EquirectangularReflectionMapping; night.colorSpace = THREE.SRGBColorSpace; TEX.night = night;
+}
+
+// Die Seite darf keine data:-Adressen nachladen, deshalb wird das Modell hier selbst zusammengesetzt (GLB).
+async function toGlb(name) {
+  const json = await (await fetch(new URL(`../assets/models/${name}.gltf.json`, import.meta.url))).json();
+  const bin = Uint8Array.from(atob(json.buffers[0].uri.split(',')[1]), c => c.charCodeAt(0));
+  delete json.buffers[0].uri;
+  const text = new TextEncoder().encode(JSON.stringify(json));
+  const jl = Math.ceil(text.length / 4) * 4, bl = Math.ceil(bin.length / 4) * 4;
+  const out = new Uint8Array(28 + jl + bl), head = new DataView(out.buffer);
+  [0x46546c67, 2, out.length, jl, 0x4e4f534a].forEach((v, i) => head.setUint32(i * 4, v, true));
+  out.fill(32, 20, 20 + jl); out.set(text, 20);
+  head.setUint32(20 + jl, bl, true); head.setUint32(24 + jl, 0x004e4942, true); out.set(bin, 28 + jl);
+  return out.buffer;
+}
+
 function booth(def, anim) {
   const g = new THREE.Group();
-  const wood = std(0x6b4128), dark = std(0x2a1738), accent = std(def.color);
+  const wood = std(0xd9c2ae, { ...TEX.wood, roughness: 1 }), dark = std(0x2a1738), accent = std(def.color);
   const hex = '#' + new THREE.Color(def.color).getHexString();
   box(8, 0.3, 5, wood, 0, 0.15, -0.5, g);                         // Boden
   box(8, 4, 0.2, dark, 0, 2.3, -3, g);                            // Rückwand
   for (const x of [-3.9, 3.9]) { box(0.2, 4, 3, dark, x, 2.3, -1.6, g); cyl(0.11, 0.11, 4.4, accent, x, 2.2, 1.9, g); }
   box(6.2, 1, 0.7, wood, 0, 0.8, 1.6, g);                         // Theke
   box(6.4, 0.12, 0.9, accent, 0, 1.36, 1.6, g);
-  const roof = std(0xffffff, { map: stripeTex(hex, '#f3ead8'), side: THREE.DoubleSide });
+  const roof = std(0xffffff, { map: stripeTex(hex, '#f3ead8'), normalMap: TEX.cloth.normalMap, roughnessMap: TEX.cloth.roughnessMap, roughness: 1, side: THREE.DoubleSide });
   const r = box(8.6, 0.15, 6, roof, 0, 4.7, -0.4, g); r.rotation.x = 0.12;
   const sign = mesh(new THREE.PlaneGeometry(7.6, 1.9), new THREE.MeshBasicMaterial({ map: signTex(def.name, def.topic, def.color) }), 0, 5.75, 2.55, g);
   sign.castShadow = false;
@@ -141,6 +174,14 @@ const PROPS = {
     const cup = cyl(0.28, 0.12, 0.5, std(0xffd23d, { metalness: 0.9, roughness: 0.2 }), 2.4, 1.68, 1.6, g);
     anim.push(t => cup.rotation.y = t);
   },
+  gate(g, def, anim) {
+    const steel = std(0x9aa6b8, { metalness: .8, roughness: .35 });
+    for (const x of [-2.2, 2.2]) box(.3, 2.8, .3, steel, x, 1.7, -2, g);
+    for (let i = -7; i <= 7; i++) box(.07, 2, .07, steel, i * .27, 1.3, -2, g);
+    const arm = new THREE.Group(); arm.position.set(-2.2, 2.7, -1.7); g.add(arm);
+    box(4.2, .16, .16, std(0xf3ead8), 2.1, 0, 0, arm); for (let i = 0; i < 4; i++) box(.4, .18, .18, std(0xc22f2f), .6 + i, 0, 0, arm);
+    anim.push(t => arm.rotation.z = Math.max(0, Math.sin(t * .6)) * .9);
+  },
   lux(g, def, anim) {
     const flag = new THREE.Group(); flag.position.set(0, 2.6, -2.8); g.add(flag);
     [0xef3340, 0xffffff, 0x00a3e0].forEach((c, i) => box(3.6, 0.7, 0.06, std(c), 0, 0.7 - i * 0.7, 0, flag));
@@ -173,6 +214,7 @@ function ferrisWheel(anim) {
     lamps.setMatrixAt(i, m); lamps.setColorAt(i, c.set(i % 2 ? 0xffd27a : 0xff5ca8).multiplyScalar(2.4));
   }
   wheel.add(lamps);
+  g.userData.cabins = cabins;
   anim.push(t => { wheel.rotation.z = t * 0.12; for (const cab of cabins) cab.rotation.z = -t * 0.12; });
   const sign = mesh(new THREE.PlaneGeometry(11, 2.75), new THREE.MeshBasicMaterial({ map: signTex('Riesenrad: Mein 2026', 'Deine Jahresbilanz', 0xffd27a) }), 0, 4.2, 2.4, g);
   sign.castShadow = false;
@@ -190,37 +232,6 @@ function tent() {
   return g;
 }
 
-function crowd(anim) {
-  const N = 110;
-  const body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 0.75, 4, 10), std(0xffffff), N);
-  const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 14, 10), std(0xffffff), N);
-  const legs = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.1, 0.55, 3, 6), std(0x23262f), N * 2);
-  const coats = [0x8c2f39, 0x2e4a7d, 0x3d6b4f, 0x7a5c3a, 0x54407a, 0xb5803a, 0x333844, 0x9aa3ad];
-  const skins = [0xf1c9a5, 0xd9a066, 0xa86b43, 0x7b4b32];
-  const c = new THREE.Color(), rnd = (i, k) => Math.abs(Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1;
-  const people = [...Array(N)].map((_, i) => {
-    body.setColorAt(i, c.set(coats[i % coats.length])); head.setColorAt(i, c.set(skins[i % skins.length]));
-    return { r: 9 + rnd(i, 1) * 15, a: rnd(i, 2) * Math.PI * 2, v: (0.3 + rnd(i, 3) * 0.6) * (i % 2 ? 1 : -1), s: 0.8 + rnd(i, 4) * 0.28, o: rnd(i, 5) * 6 };
-  });
-  const d = new THREE.Object3D();
-  const put = (im, i, x, y, z, ry, s, rx = 0) => { d.position.set(x, y, z); d.rotation.set(rx, ry, 0, 'YXZ'); d.scale.setScalar(s); d.updateMatrix(); im.setMatrixAt(i, d.matrix); };
-  anim.push(t => {
-    people.forEach((p, i) => {
-      const a = p.a + t * p.v / p.r, x = Math.cos(a) * p.r, z = Math.sin(a) * p.r;
-      const ry = Math.atan2(-Math.sin(a) * p.v, Math.cos(a) * p.v), step = Math.sin(t * 5.5 * Math.abs(p.v) + p.o);
-      const bob = Math.abs(step) * 0.04;
-      put(body, i, x, (1.05 + bob) * p.s, z, ry, p.s); put(head, i, x, (1.78 + bob) * p.s, z, ry, p.s);
-      for (const k of [0, 1]) {
-        const side = k ? 0.13 : -0.13, sw = step * (k ? 0.45 : -0.45);
-        put(legs, i * 2 + k, x + Math.cos(ry) * side * p.s - Math.sin(ry) * Math.sin(sw) * 0.3, 0.38 * p.s, z - Math.sin(ry) * side * p.s - Math.cos(ry) * Math.sin(sw) * 0.3, ry, p.s, sw);
-      }
-    });
-    body.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = legs.instanceMatrix.needsUpdate = true;
-  });
-  const g = new THREE.Group(); [body, head, legs].forEach(m => { m.castShadow = true; m.frustumCulled = false; g.add(m); });
-  return g;
-}
-
 export async function createWorld(canvas, { low = false, forceWebGL = false } = {}) {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL });
   await renderer.init();
@@ -231,6 +242,8 @@ export async function createWorld(canvas, { low = false, forceWebGL = false } = 
   scene.fog = new THREE.FogExp2(0x241338, 0.0065);
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 700);
   const anim = [];
+  await loadTextures();
+  scene.environment = TEX.night; scene.environmentIntensity = 0.55; scene.add(camera);
 
   // Himmelskuppel mit Farbverlauf
   const sky = new THREE.SphereGeometry(500, 32, 16), col = [], cc = new THREE.Color();
@@ -254,17 +267,19 @@ export async function createWorld(canvas, { low = false, forceWebGL = false } = 
   Object.assign(moon.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, far: 140 });
   moon.shadow.mapSize.set(2048, 2048); moon.shadow.bias = -0.0008; scene.add(moon);
 
-  // Kopfsteinpflaster
-  const cobble = canvasTex(512, 512, g => {
-    g.fillStyle = '#241c22'; g.fillRect(0, 0, 512, 512);
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 17; x++) {
-      const v = 62 + ((x * 37 + y * 91) % 34);
-      g.fillStyle = `rgb(${v + 6},${v - 4},${v})`; g.beginPath(); g.roundRect(x * 32 - (y % 2) * 16 + 2, y * 32 + 2, 28, 28, 7); g.fill();
-    }
-  });
-  cobble.wrapS = cobble.wrapT = THREE.RepeatWrapping; cobble.repeat.set(30, 30);
-  const ground = mesh(new THREE.CircleGeometry(150, 64), std(0xffffff, { map: cobble, roughness: 0.62 }), 0, 0, 0, scene);
+  // Kopfsteinpflaster aus Foto-Scan; bei Regen spiegelt es (Strahlen werden an der Ebene reflektiert)
+  const ground = mesh(new THREE.CircleGeometry(150, 64), std(0xb9a9b4, { ...TEX.ground, roughness: 1 }), 0, 0, 0, scene);
   ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
+  const wet = uniform(0.15); let mirror = null;
+  if (!low) {
+    const refl = reflector({ resolution: 0.5 });
+    refl.target.rotateX(-Math.PI / 2); scene.add(refl.target);
+    const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    const puddle = smoothstep(-0.15, 0.45, mx_noise_float(positionWorld.xz.mul(0.22)));
+    mat.colorNode = refl; mat.opacityNode = puddle.mul(wet).mul(0.75);
+    mirror = mesh(new THREE.CircleGeometry(60, 48), mat, 0, 0.012, 0, scene);
+    mirror.rotation.x = -Math.PI / 2; mirror.castShadow = mirror.receiveShadow = false;
+  }
 
   // Buden ringförmig, Riesenrad im Norden (-z), Eingang im Süden (+z)
   const all = [...STALLS, QUIET];
@@ -299,7 +314,7 @@ export async function createWorld(canvas, { low = false, forceWebGL = false } = 
     const arm = new THREE.Group(); arm.rotation.y = i / 12 * Math.PI * 2; top.add(arm);
     const s = new THREE.Group(); s.position.set(5.2, 0, 0); arm.add(s);
     cyl(0.025, 0.025, 4, std(0x999999), 0, -2, 0, s, 6); box(0.8, 0.18, 0.8, std([0xffc23d, 0x4fd8ff, 0xff5c9a][i % 3]), 0, -4, 0, s);
-    mesh(new THREE.CapsuleGeometry(0.22, 0.4, 3, 8), std(0x39415c), 0, -3.55, 0, s);
+    if (i) mesh(new THREE.CapsuleGeometry(0.22, 0.4, 3, 8), std(0x39415c), 0, -3.55, 0, s); // Platz 0 ist für den Fahrgast
     return s;
   });
   for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2; const l = mesh(new THREE.SphereGeometry(0.11, 6, 4), glow(i % 2 ? 0xffd27a : 0xff6a8a), Math.cos(a) * 6.2, 0.02, Math.sin(a) * 6.2, top); l.castShadow = false; }
@@ -317,7 +332,77 @@ export async function createWorld(canvas, { low = false, forceWebGL = false } = 
   const mm = new THREE.Matrix4(), bc = new THREE.Color();
   bulbs.forEach(([p, color], i) => { mm.setPosition(p); bm.setMatrixAt(i, mm); bm.setColorAt(i, bc.set(color).multiplyScalar(2.3)); });
   bm.frustumCulled = false; scene.add(bm);
-  scene.add(crowd(anim));
+  const people = await createPeople(scene, low ? 45 : 80);
+  const shooting = createShooting(scene, TEX);
+  spots.schuss = { x: -7, z: -28.2, bx: -7, bz: -33 };
+
+  // Gescannte Requisiten
+  const gltf = new GLTFLoader();
+  const prop = async (name, places) => {
+    const g = (await gltf.parseAsync(await toGlb(name), new URL('../assets/models/', import.meta.url).href)).scene;
+    g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    for (const [x, z, ry, sc] of places) { const c = g.clone(); c.position.set(x, 0, z); c.rotation.y = ry; c.scale.setScalar(sc); scene.add(c); }
+  };
+  await Promise.all([
+    prop('wooden_barrels_01', [[-16, 20, .4, 1], [18, -17, 2.2, 1], [1.5, -34, 1, 1]]),
+    prop('painted_wooden_bench', [[-9, 15, 2.6, 1.3], [9, 15, -2.6, 1.3], [-17, -4, 1.6, 1.3], [17, 4, -1.6, 1.3]]),
+    prop('street_lamp_01', [[-36, 12, 0, 1], [36, 12, 3.1, 1], [-24, -30, 0, 1], [24, -30, 3.1, 1]]),
+  ]).catch(e => console.warn('Requisiten fehlen', e));
+
+  // ---------- Wetter: Wind mit Böen, Regen, Glut, Luftballons ----------
+  const wind = new THREE.Vector3(); let rain = 0, rainTarget = 0, weatherMode = 'auto', clock = 0;
+  const rn = 1400, rpos = new Float32Array(rn * 6), rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rpos, 3));
+  const rmat = new THREE.LineBasicMaterial({ color: 0x9db4e0, transparent: true, opacity: 0, depthWrite: false });
+  const rainLines = new THREE.LineSegments(rg, rmat); rainLines.frustumCulled = false; scene.add(rainLines);
+  const drops = [...Array(rn)].map((_, i) => [((i * 61) % 100) / 100 * 40 - 20, ((i * 37) % 97) / 97 * 16, ((i * 89) % 101) / 101 * 40 - 20]);
+  const fires = [[-11, 4], [11, -4], [6, 17]], en = 40;
+  const embers = fires.map(([x, z]) => {
+    cyl(.45, .35, .7, std(0x2a2a30, { ...TEX.metal, metalness: .7, roughness: 1 }), x, .5, z, scene);
+    const flame = mesh(new THREE.ConeGeometry(.3, .7, 9), glow(0xff8a2a, 2), x, 1.15, z, scene);
+    const light = new THREE.PointLight(0xff7a2a, 8, 9, 1.8); light.position.set(x, 1.5, z); scene.add(light);
+    const g = new THREE.BufferGeometry(), a = new Float32Array(en * 3); g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: new THREE.Color(0xffa040).multiplyScalar(2.5), size: 2.5, sizeAttenuation: false })); pts.frustumCulled = false; scene.add(pts);
+    return { x, z, flame, light, g, a };
+  });
+  const balloons = [...Array(18)].map((_, i) => {
+    const b = mesh(new THREE.SphereGeometry(.28, 16, 12), std([0xff4f6d, 0x49c6ff, 0x7dff8a, 0xffd23d, 0xc77dff][i % 5], { roughness: .15, envMapIntensity: 2 }), 0, 0, 0, scene);
+    b.scale.y = 1.2; b.userData = { home: new THREE.Vector3(13 + (i % 4) * .35 - .5, 2.4 + (i % 5) * .22, 13 + ((i / 4) | 0) % 3 * .35), free: false, v: 0 };
+    b.position.copy(b.userData.home); return b;
+  });
+  cyl(.04, .04, 2, std(0x555555), 13, 1, 13.3, scene);
+  const socks = [[-3, -28], [20, 0], [-20, 6]].map(([x, z]) => {
+    cyl(.05, .05, 4, std(0x777788), x, 2, z, scene);
+    const g = new THREE.Group(); g.position.set(x, 4, z); scene.add(g);
+    const flag = mesh(new THREE.ConeGeometry(.28, 1.4, 10, 1, true), std(0xff6a3d, { side: THREE.DoubleSide }), 0, 0, 0, g); flag.rotation.z = -Math.PI / 2; flag.position.x = .7; return g;
+  });
+  function weather(dt, player) {
+    clock += dt;
+    if (weatherMode === 'auto') rainTarget = (clock % 130) > 75 && (clock % 130) < 115 ? 1 : 0;
+    rain += (rainTarget - rain) * Math.min(1, dt * .35);
+    const gust = 1.4 + Math.sin(clock * .31) * 1.1 + Math.max(0, Math.sin(clock * .83)) * 1.5 + rain * 1.5, dirA = Math.sin(clock * .07) * 1.4;
+    wind.set(Math.cos(dirA) * gust, 0, Math.sin(dirA) * gust);
+    wet.value = .12 + rain * .88; ground.material.roughness = 1 - rain * .35;
+    rmat.opacity = rain * .45;
+    if (rain > .02) {
+      for (let i = 0; i < rn; i++) {
+        const d = drops[i]; d[1] -= dt * 14; if (d[1] < 0) d[1] += 16;
+        const x = d[0] + (player?.x ?? 0), z = d[2] + (player?.z ?? 0), sl = .045;
+        rpos.set([x, d[1], z, x - wind.x * sl, d[1] + .55, z - wind.z * sl], i * 6);
+      }
+      rg.attributes.position.needsUpdate = true;
+    }
+    for (const f of embers) {
+      f.flame.scale.set(1, .7 + Math.abs(Math.sin(clock * 9 + f.x)) * .6 - rain * .4, 1); f.light.intensity = (8 + Math.sin(clock * 13 + f.z) * 2.5) * (1 - rain * .6);
+      for (let i = 0; i < en; i++) { const u = (clock * .45 + i / en) % 1; f.a.set([f.x + Math.sin(i * 7.3 + clock) * .2 + wind.x * u * u * .9, 1.2 + u * 3.2 * (1 - rain * .7), f.z + Math.cos(i * 3.1 + clock) * .2 + wind.z * u * u * .9], i * 3); }
+      f.g.attributes.position.needsUpdate = true;
+    }
+    for (const b of balloons) {
+      const u = b.userData;
+      if (!u.free) { b.position.set(u.home.x + wind.x * .06 + Math.sin(clock * 1.7 + u.home.y * 5) * .05, u.home.y, u.home.z + wind.z * .06); if (player?.moving && Math.hypot(player.x - 13, player.z - 13.3) < 1.2) { u.free = true; u.v = .5 + Math.abs(Math.sin(u.home.y * 9)); player.balloons?.(); } }
+      else { b.position.addScaledVector(wind, dt * .45); b.position.y += dt * (u.v + .6); if (b.position.y > 45) { u.free = false; } }
+    }
+    for (const g of socks) { g.rotation.y = -Math.atan2(wind.z, wind.x); g.rotation.z = -Math.max(0, 1.2 - gust * .32) + Math.sin(clock * 7) * .05; }
+  }
 
   // Silhouetten von Häusern und Bäumen am Rand
   for (let i = 0; i < 70; i++) {
@@ -356,10 +441,20 @@ export async function createWorld(canvas, { low = false, forceWebGL = false } = 
   const resize = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
 
+  const carSeat = seats[0], cabin = wheel.userData.cabins[0], tmpV = new THREE.Vector3();
   return {
-    renderer, camera, scene, spots,
+    renderer, camera, scene, spots, people, shooting, wind, tex: TEX,
     webgpu: !!renderer.backend.isWebGPUBackend,
-    update(t) { for (const f of anim) f(t); },
+    get rain() { return rain; },
+    setWeather(m) { weatherMode = m; if (m !== 'auto') rainTarget = m === 'rain' ? 1 : 0; },
+    // Position und Blickrichtung eines Fahrgasts
+    ride(kind) {
+      if (kind === 'rad') { cabin.getWorldPosition(tmpV); return { x: tmpV.x, y: tmpV.y - .5, z: tmpV.z + .9, yaw: Math.PI, pitch: -.3 }; }
+      carSeat.updateWorldMatrix(true, false); carSeat.localToWorld(tmpV.set(.45, -3.05, 0));
+      const a = Math.atan2(tmpV.x, tmpV.z);
+      return { x: tmpV.x, y: tmpV.y, z: tmpV.z, yaw: a - Math.PI / 2, pitch: -.12 };
+    },
+    update(t, dt, player) { for (const f of anim) f(t); weather(dt, player); people.update(dt, { player, rain, time: t }); shooting.update(dt, wind.clone().multiplyScalar(.6), player?.hit); },
     render() { post ? post.render() : renderer.render(scene, camera); },
   };
 }

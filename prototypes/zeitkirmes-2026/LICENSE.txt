@@ -1,4 +1,4 @@
-Zeitkirmes 2026 – Lizenzbedingungen (Endnutzer-Lizenz), Version 1.0
+Zeitkirmes 2026 – Lizenzbedingungen (Endnutzer-Lizenz), Version 1.1
 Stand: 30. Dezember 2026
 
 Rechteinhaber: [NAME / FIRMA EINTRAGEN], [ANSCHRIFT EINTRAGEN], [KONTAKT EINTRAGEN]
@@ -32,13 +32,14 @@ Sichtweisen sind vereinfacht und keine Empfehlung des Anbieters. Texte und Konze
 mit Unterstützung von KI erstellt. Verlinkte Seiten verantworten deren Betreiber.
 
 6. Bestandteile Dritter
-three.js (MIT-Lizenz), siehe THIRD-PARTY-NOTICES.txt.
+three.js (MIT), Texturen/Modelle/Himmelsbild von Poly Haven (CC0), Bewegungsdaten der CMU
+Graphics Lab Motion Capture Database. Siehe THIRD-PARTY-NOTICES.txt.
 
 7. Datenschutz
-Das Spiel selbst erhebt keine personenbezogenen Daten. Antworten werden nur im Speicher deines
-Browsers abgelegt und können im Spiel unter "Info" gelöscht werden. Beim Laden der
-3D-Bibliothek von cdn.jsdelivr.net und durch die Hosting-Plattform werden technisch bedingt
-Verbindungsdaten (etwa die IP-Adresse) verarbeitet; dafür gelten deren Datenschutzhinweise.
+Das Spiel sendet keine Antworten an den Anbieter und enthält kein Tracking. Antworten liegen
+ohne Zustimmung nur bis zum Schliessen des Tabs im Browser, mit Zustimmung bis zum Löschen.
+Die Plattform, die das Spiel ausliefert, verarbeitet technisch nötige Verbindungsdaten. Es
+gilt die Datenschutzerklärung im Spiel.
 
 8. Gewährleistung und Haftung
 Das Spiel wird unentgeltlich bereitgestellt. Für Schäden haftet der Anbieter nur bei Vorsatz

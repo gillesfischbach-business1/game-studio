@@ -93,7 +93,7 @@ Ein Jahresrückblick altert schnell. Der Start sollte spätestens Mitte Januar s
 
 **Ein Jahr als Jahrmarkt: „Zeitkirmes 2026“ lädt zum Nachdenken ein**
 
-[Ort], [Datum] – Hitze, Künstliche Intelligenz, Wahlen, Zölle: Das Browserspiel „Zeitkirmes 2026“ macht aus dem Jahresrückblick einen nächtlichen Festplatz. An zehn Ständen schätzen Spielerinnen und Spieler zuerst eine Zahl, lesen dann die Fakten mit Quellen und wählen eine von mehreren Sichtweisen. Kriege, Krankheit und Katastrophen haben einen eigenen, stillen Ort ohne Spiel.
+[Ort], [Datum] – Hitze, Künstliche Intelligenz, Wahlen, Zölle: Das Browserspiel „Zeitkirmes 2026“ macht aus dem Jahresrückblick einen nächtlichen Festplatz. An elf Ständen schätzen Spielerinnen und Spieler zuerst eine Zahl, lesen dann die Fakten mit Quellen und wählen eine von mehreren Sichtweisen. Kriege, Krankheit und Katastrophen haben einen eigenen, stillen Ort ohne Spiel.
 
 „[Zitat von dir: Warum hast du das Spiel gemacht?]“, sagt [Name].
 

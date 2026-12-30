@@ -40,34 +40,54 @@ input[type=range]{width:100%;accent-color:var(--acc);height:2rem}
 .views label:has(:checked){border-color:var(--acc);background:#2f1f4a}
 .views small,.place small{display:block;color:var(--mut)}
 .place{display:block;width:100%;text-align:left;margin:.5rem 0}
+select{font:inherit;background:#2b1b46;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.3rem}
+.ray{position:static;width:100%;height:auto;aspect-ratio:3/2;border-radius:10px;background:#0b0614}
+#shootBar{position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);display:flex;gap:.6rem}
+#leave{position:fixed;right:.6rem;bottom:5rem}
+#exitImmersive{position:fixed;right:.6rem;top:.6rem;opacity:.35}
+#cross{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;pointer-events:none;border:2px solid rgba(255,230,180,.55);border-radius:50%}
+#cross::after{content:"";position:absolute;left:10px;top:10px;width:2px;height:2px;background:#ffe6b4}
+body.immersive #hud .bar,body.immersive #act{display:none}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(5,2,12,.55))}
+#hud{position:relative}
+#intro,#hud,#panel{z-index:1}
+body::after{z-index:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.links button{background:none;border:0;text-decoration:underline;padding:.2rem .4rem;font-size:.85rem}
 textarea{width:100%;background:#120a1f;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.6rem;font:14px/1.5 ui-monospace,monospace}
 </style>
 <script type="importmap">
 {"imports":{
-"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
-"three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
-"three/tsl":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
-"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
+"three":"./vendor/three.webgpu.min.js",
+"three/webgpu":"./vendor/three.webgpu.min.js",
+"three/tsl":"./vendor/three.tsl.min.js",
+"three/addons/":"./vendor/addons/"}}
 </script>
 </head>
 <body>
 <canvas id="view" aria-label="3D-Festplatz. Mit dem Festplan erreichst du alle Stände auch ohne Laufen."></canvas>
 <div id="intro"><div>
   <h1>Zeitkirmes 2026</h1>
-  <p>Ein Jahr wie ein Jahrmarkt: laut, grell und manchmal ganz still. Geh von Stand zu Stand, schätze, lies nach und bild dir deine eigene Meinung. Am Riesenrad wartet deine persönliche Jahresbilanz.</p>
-  <p><small>Laufen: WASD oder Pfeiltasten · Umschauen: ziehen · Öffnen: E · Festplan: M</small></p>
-  <p><label><input type="checkbox" id="withSound" checked> Mit Kirmesklang</label></p>
+  <p>Ein Jahr wie ein Jahrmarkt: laut, grell und manchmal ganz still. Schätze, lies nach, schiess Enten, fahr Karussell und bild dir deine eigene Meinung.</p>
+  <p><small>Laufen: WASD/Pfeile (Shift: schneller) · Umschauen: ziehen · Öffnen: E · Festplan: M · Uhr: T · Stempelkarte: B · Ohne Anzeigen: H</small></p>
+  <p><small>Mit KI-Unterstützung erstellt. Es geht auch um Krieg, Anschläge und Krankheit (empfohlen ab etwa 14). Lichter blinken, die Kamera bewegt sich.</small></p>
+  <p><label><input type="checkbox" id="withSound" checked> Mit Kirmesklang</label> &nbsp; <label><input type="checkbox" id="keep"> Antworten auf diesem Gerät merken</label></p>
   <p><button class="primary" id="start" disabled>Kirmes betreten</button></p>
   <p id="loading" role="status">Die Lichter gehen an …</p>
+  <p class="links"><button id="impressum">Impressum</button><button id="datenschutz">Datenschutz</button><button id="lizenz">Lizenzen</button></p>
 </div></div>
 <div id="hud" hidden>
   <div class="bar">
-    <span class="pill">Haltung notiert: <b id="count">0</b> · <span id="mode"></span></span>
-    <button id="map">Festplan</button><button id="snd" aria-pressed="false">Ton</button><button id="info">Info</button>
+    <button id="map">Festplan</button><button id="ticket">Stempelkarte</button><button id="watch">Uhr</button><button id="pause" aria-pressed="false">Pause</button><button id="snd" aria-pressed="false">Ton</button><button id="immersive">Nur Kirmes</button><button id="info">Info</button>
   </div>
+  <div id="cross" hidden aria-hidden="true"></div>
   <button id="act" class="primary" hidden></button>
+  <div id="shootBar" hidden><button id="fire" class="primary">Schiessen</button><button id="reload">Nachladen</button><button id="check">Magazin</button></div>
+  <button id="leave" hidden>Aussteigen</button>
   <div id="pad" hidden aria-hidden="true"><div id="knob"></div></div>
 </div>
+<button id="exitImmersive" hidden>Anzeigen ein</button>
+<p id="live" class="sr" role="status"></p>
 <div id="panel" role="dialog" aria-labelledby="panelTitle" hidden>
   <header><div><h2 id="panelTitle" tabindex="-1"></h2><p id="panelSub"></p></div><button id="close">Schliessen</button></header>
   <div id="panelBody"></div>
