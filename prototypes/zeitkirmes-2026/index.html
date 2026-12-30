@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zeitkirmes 2026</title>
+<meta name="claude:search" content="Zeitkirmes 2026 ist ein 3D-Spiel als nächtlicher Jahrmarkt, ein interaktiver Jahresrückblick. Man besucht Stände zu Themen wie Klima, KI, Wahlen und Weltgeschehen, schätzt Zahlen, liest Fakten mit Quellen und bildet sich eine eigene Meinung.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#120a1f;--card:#1d1230;--ink:#fff3e0;--mut:#c9b8d8;--acc:#ffc44d;--line:#4a3566}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:var(--ink);background:#2b1b46;border:1px solid var(--line);border-radius:10px;padding:.6rem 1rem;cursor:pointer}
+button:hover{border-color:var(--acc)}button:disabled{opacity:.55;cursor:default}
+button.primary{background:var(--acc);color:#241300;border-color:var(--acc);font-weight:700}
+:focus-visible{outline:3px solid #7fd8ff;outline-offset:2px}
+#intro{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;background:radial-gradient(ellipse at center,rgba(18,10,31,.55),rgba(18,10,31,.88));overflow:auto}
+#intro div{max-width:34rem;text-align:center}
+h1{font:800 clamp(2.4rem,9vw,4.4rem)/1.05 Georgia,serif;margin:.2em 0;color:var(--acc);text-shadow:0 0 28px rgba(255,120,80,.6)}
+#hud .bar{position:fixed;top:.6rem;left:.6rem;right:.6rem;display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end;pointer-events:none}
+#hud .bar>*{pointer-events:auto}
+.pill{margin-right:auto;background:rgba(29,18,48,.85);border:1px solid var(--line);border-radius:10px;padding:.55rem .9rem}
+#act{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#pad{position:fixed;left:1rem;bottom:4.6rem;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.35);touch-action:none;display:grid;place-items:center}
+#knob{width:48px;height:48px;border-radius:50%;background:var(--acc)}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(30rem,100%);background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column}
+#panel header{display:flex;gap:1rem;align-items:start;padding:1rem;border-bottom:1px solid var(--line)}
+#panel h2{margin:0;font:700 1.45rem Georgia,serif;color:var(--acc)}
+#panel header p{margin:0;color:var(--mut)}
+#close{margin-left:auto}
+#panelBody{overflow:auto;padding:0 1rem 2rem;flex:1}
+h3{margin:1.3rem 0 .4rem;font-size:1.05rem}
+ul{padding-left:1.2rem}li{margin:.35rem 0}
+a{color:#8fdcff}
+input[type=range]{width:100%;accent-color:var(--acc);height:2rem}
+.big{font-size:2rem;font-weight:800;margin:.2rem 0;text-align:center}
+.result{color:var(--acc);min-height:1.5em}
+.views label{display:flex;gap:.6rem;border:1px solid var(--line);border-radius:10px;padding:.6rem .7rem;margin:.45rem 0;cursor:pointer}
+.views label:has(:checked){border-color:var(--acc);background:#2f1f4a}
+.views small,.place small{display:block;color:var(--mut)}
+.place{display:block;width:100%;text-align:left;margin:.5rem 0}
+textarea{width:100%;background:#120a1f;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:.6rem;font:14px/1.5 ui-monospace,monospace}
+</style>
+<script type="importmap">
+{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
+"three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
+"three/tsl":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D-Festplatz. Mit dem Festplan erreichst du alle Stände auch ohne Laufen."></canvas>
+<div id="intro"><div>
+  <h1>Zeitkirmes 2026</h1>
+  <p>Ein Jahr wie ein Jahrmarkt: laut, grell und manchmal ganz still. Geh von Stand zu Stand, schätze, lies nach und bild dir deine eigene Meinung. Am Riesenrad wartet deine persönliche Jahresbilanz.</p>
+  <p><small>Laufen: WASD oder Pfeiltasten · Umschauen: ziehen · Öffnen: E · Festplan: M</small></p>
+  <p><label><input type="checkbox" id="withSound" checked> Mit Kirmesklang</label></p>
+  <p><button class="primary" id="start" disabled>Kirmes betreten</button></p>
+  <p id="loading" role="status">Die Lichter gehen an …</p>
+</div></div>
+<div id="hud" hidden>
+  <div class="bar">
+    <span class="pill">Haltung notiert: <b id="count">0</b> · <span id="mode"></span></span>
+    <button id="map">Festplan</button><button id="snd" aria-pressed="false">Ton</button><button id="info">Info</button>
+  </div>
+  <button id="act" class="primary" hidden></button>
+  <div id="pad" hidden aria-hidden="true"><div id="knob"></div></div>
+</div>
+<div id="panel" role="dialog" aria-labelledby="panelTitle" hidden>
+  <header><div><h2 id="panelTitle" tabindex="-1"></h2><p id="panelSub"></p></div><button id="close">Schliessen</button></header>
+  <div id="panelBody"></div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
