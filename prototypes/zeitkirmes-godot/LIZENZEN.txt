@@ -5,10 +5,15 @@ Thorsten-Voice (CC0), https://github.com/thorstenMueller/Thorsten-Voice. Laut Mo
 aus der englischen Stimme "lessac" weitertrainiert; vor einer Veröffentlichung prüfen.
 Piper selbst wird nicht mitgeliefert.
 
-Texturen und Himmel: Poly Haven (https://polyhaven.com), CC0 1.0.
+Texturen und 3D-Gegenstände: Poly Haven (https://polyhaven.com), CC0 1.0.
+
+Frauenstimme: Piper, Stimme "kerstin" (Fassung v1.0.0), Datensatz CC0,
+https://github.com/rhasspy/dataset-voice-kerstin. Laut Modellkarte aus der englischen Stimme
+"ryan" weitertrainiert; vor einer Veröffentlichung prüfen.
 
 Figuren: Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox),
-Male_Adult_01 bis 06, Texturen verkleinert. Lizenz:
+Male_Adult_01 bis 06 und Female_Adult_01 bis 05 (Texturen verkleinert) sowie Bewegungen
+(auf Drehungen und Hüfthöhe gekürzt). Lizenz:
 
 MIT License
 

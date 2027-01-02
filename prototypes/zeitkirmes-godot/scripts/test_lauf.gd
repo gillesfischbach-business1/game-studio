@@ -115,6 +115,20 @@ func _staende_pruefen() -> void:
 	var leben: Leben = spiel.leben
 	_pruefe("Besucher auf dem Platz (%d)" % leben.figuren.size(), leben.figuren.size() >= 12)
 	_blick(Vector3(1.3, 1.72, 9.6), Vector3(3.4, 1.3, 12.5))
+	var tiefste := 9.0
+	var hoechste := -9.0
+	for f in leben.figuren:
+		var skelett: Skeleton3D = f.find_children("*", "Skeleton3D", true, false)[0]
+		var fuss := 9.0
+		for knochen in ["Bip01 L Toe0", "Bip01 R Toe0"]:
+			fuss = minf(fuss, (skelett.global_transform * skelett.get_bone_global_pose(skelett.find_bone(knochen))).origin.y)
+		if f.visible:
+			tiefste = minf(tiefste, fuss)
+			hoechste = maxf(hoechste, fuss)
+	_pruefe("Füsse am Boden (Zehen %.2f bis %.2f m)" % [tiefste, hoechste], tiefste > -0.06 and hoechste < 0.12)
+	var start := leben.figuren.map(func(f): return f.position)
+	await _warte(1.0)
+	_pruefe("Besucher laufen herum", range(leben.figuren.size()).filter(func(i): return leben.figuren[i].position.distance_to(start[i]) > 0.3).size() >= 5)
 	leben.neu_beginnen()
 	await _warte(1.2)
 	_pruefe("Besucher unterhalten sich", leben.figuren.any(func(f): return f.spricht_gerade()))

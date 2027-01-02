@@ -21,5 +21,5 @@ Q Kaliber wechseln · F reden (dann 1–3) · E an einem Stand mitmachen · Esc 
   Im Testlauf gab es kein Audiogerät, der Klang ist also ungehört.
 - Am Riesenrad (Kasse vorne links) steht die Bilanz „Mein 2026“ und man kann eine Runde mitfahren.
 - Antworten bleiben nur mit dem Haken „merken“ auf diesem PC gespeichert, sonst sind sie beim Beenden weg.
-- Noch nicht dabei: Kettenkarussell, herumlaufende Besucher, Ein-Leben-Modus, Regen.
+- Noch nicht dabei: Kettenkarussell, Ein-Leben-Modus, Regen.
 - Noch nicht mit Spielern getestet. Lizenzfragen sind nicht juristisch geprüft.

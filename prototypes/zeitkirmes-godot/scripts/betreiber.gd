@@ -14,13 +14,17 @@ var stimmen := "res://assets/stimme/"
 var sichtweite := 0.0
 ## Leichte Färbung der Kleidung, damit gleiche Figuren verschieden aussehen.
 var toenung := Color.WHITE
-var _geste := 0.0
+## Fest vorgegebene Bewegung, z. B. "gehen" für Besucher, die herumlaufen.
+var bewegung := ""
+var hoert_zu := false
+var _spieler: AnimationPlayer
+var _variante := 0
+static var _bibliotheken := {}
 var _skelett: Skeleton3D
 var _koerper: MeshInstance3D
 var _stimme: AudioStreamPlayer3D
 var _texte: Dictionary
 var _formen := {}
-var _ruhe := {}
 var _bus := 0
 var _mund := 0.0
 var _blick := 0.0
@@ -39,10 +43,7 @@ func _ready() -> void:
 	_materialien()
 	for i in _koerper.mesh.get_blend_shape_count():
 		_formen[String(_koerper.mesh.get_blend_shape_name(i)).trim_prefix("blendShape1.")] = i
-	_haltung()
-	for name in ["Bip01 Spine1", "Bip01 Head", "Bip01 L Forearm", "Bip01 R Forearm"]:
-		var i := _skelett.find_bone(name)
-		_ruhe[name] = _skelett.get_bone_pose_rotation(i)
+	_bewegungen_laden(figur)
 	_bus = AudioServer.bus_count
 	AudioServer.add_bus(_bus)
 	AudioServer.set_bus_name(_bus, "Stimme%d" % _bus)
@@ -80,12 +81,32 @@ func _drehe(name: String, achse: Vector3, winkel: float) -> void:
 	var jetzt := _skelett.get_bone_global_pose(i).basis.orthonormalized()
 	_skelett.set_bone_pose_rotation(i, (eltern.inverse() * (Basis(achse, winkel) * jetzt)).get_rotation_quaternion())
 
-## Die Figur wird mit abgespreizten Armen geliefert; hier hängen sie locker herunter.
-func _haltung() -> void:
-	_drehe("Bip01 L UpperArm", Vector3.BACK, deg_to_rad(-33))
-	_drehe("Bip01 R UpperArm", Vector3.BACK, deg_to_rad(33))
-	_drehe("Bip01 L Forearm", Vector3.RIGHT, deg_to_rad(-14))
-	_drehe("Bip01 R Forearm", Vector3.RIGHT, deg_to_rad(-14))
+## Gemeinsame Bewegungen je Figur, mit der Hüfte auf deren Körpergrösse eingestellt.
+func _bewegungen_laden(figur: Node) -> void:
+	if not _bibliotheken.has(kuerzel):
+		var roh: AnimationLibrary = load("res://assets/bewegung/%s.res" % ("f" if kuerzel.begins_with("f") else "m"))
+		var eigene := AnimationLibrary.new()
+		var hoehe := _skelett.get_bone_rest(_skelett.find_bone("Bip01")).origin.y
+		var vorlage := roh.get_animation("stehen")
+		var unterschied := hoehe - (vorlage.track_get_key_value(vorlage.find_track(^"Skeleton3D:Bip01", Animation.TYPE_POSITION_3D), 0) as Vector3).y
+		for name in roh.get_animation_list():
+			var a: Animation = roh.get_animation(name).duplicate(true)
+			var spur := a.find_track(^"Skeleton3D:Bip01", Animation.TYPE_POSITION_3D)
+			for k in a.track_get_key_count(spur):
+				a.track_set_key_value(spur, k, a.track_get_key_value(spur, k) + Vector3(0, unterschied, 0))
+			eigene.add_animation(name, a)
+		_bibliotheken[kuerzel] = eigene
+	_spieler = AnimationPlayer.new()
+	_spieler.add_animation_library("", _bibliotheken[kuerzel])
+	_spieler.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	figur.add_child(_spieler)
+	_variante = randi() % 2
+	_spieler.play("stehen" if _variante == 0 else "warten")
+	_spieler.seek(randf() * _spieler.current_animation_length, true)
+
+## Wie schnell die Figur bei dieser Gehbewegung vorankommt (Meter je Sekunde).
+func gehtempo(name: String) -> float:
+	return float(_spieler.get_animation(name).get_meta("tempo", 1.0))
 
 func stimmhoehe(h: float) -> void:
 	_stimme.pitch_scale = h
@@ -108,8 +129,9 @@ func _forme(name: String, wert: float) -> void:
 		_koerper.set_blend_shape_value(_formen[name], clampf(wert, 0.0, 1.0))
 
 func _process(delta: float) -> void:
-	if sichtweite > 0.0 and blickziel:
-		visible = global_position.distance_to(blickziel.global_position) < sichtweite
+	var auge := get_viewport().get_camera_3d()
+	if sichtweite > 0.0 and auge:
+		visible = global_position.distance_to(auge.global_position) < sichtweite
 		if not visible:
 			return
 	_zeit += delta
@@ -132,20 +154,26 @@ func _process(delta: float) -> void:
 		_blinzeln = randf_range(2.0, 5.5)
 	_forme("AK_09_EyeBlinkLeft", lid)
 	_forme("AK_10_EyeBlinkRight", lid)
-	# Atmen, leichtes Wiegen und Blick zum Spieler
-	_skelett.set_bone_pose_rotation(_skelett.find_bone("Bip01 Spine1"), _ruhe["Bip01 Spine1"])
-	_skelett.set_bone_pose_rotation(_skelett.find_bone("Bip01 Head"), _ruhe["Bip01 Head"])
-	_drehe("Bip01 Spine1", Vector3.RIGHT, sin(_zeit * 1.6) * 0.012)
-	_drehe("Bip01 Spine1", Vector3.BACK, sin(_zeit * 0.45) * 0.015)
-	# Beim Reden bewegt sich ein Unterarm mit
-	_geste = lerpf(_geste, 1.0 if _stimme.playing else 0.0, minf(1.0, delta * 3.0))
-	var arm := "Bip01 R Forearm" if fmod(_zeit, 14.0) < 7.0 else "Bip01 L Forearm"
-	for name in ["Bip01 L Forearm", "Bip01 R Forearm"]:
-		_skelett.set_bone_pose_rotation(_skelett.find_bone(name), _ruhe[name])
-	_drehe(arm, Vector3.RIGHT, -_geste * (0.75 + 0.25 * sin(_zeit * 3.1)))
+	# Körperbewegung: Gehen, Reden, Zuhören oder Stehen
+	var soll_bewegung := bewegung
+	if soll_bewegung == "":
+		if _stimme.playing:
+			soll_bewegung = "reden" if _variante == 0 else "erzaehlen"
+		elif hoert_zu:
+			soll_bewegung = "zuhoeren"
+		else:
+			soll_bewegung = "stehen" if _variante == 0 else "warten"
+	if _spieler.current_animation != soll_bewegung:
+		_spieler.play(soll_bewegung, 0.45)
+	var kopf := _skelett.find_bone("Bip01 Head")
+	_skelett.set_bone_pose_rotation(kopf, _skelett.get_bone_rest(kopf).basis.get_rotation_quaternion())
+	_spieler.advance(delta)
+	# Blick zum Gegenüber: der Körper dreht sich etwas, der Kopf den Rest
+	var soll := 0.0
 	if blickziel:
 		var d := to_local(blickziel.global_position)
-		var soll := atan2(d.x, d.z)
+		soll = atan2(d.x, d.z)
 		rotation.y = lerp_angle(rotation.y, rotation.y + soll * 0.5, minf(1.0, delta * 0.8))
-		_blick = lerp_angle(_blick, clampf(soll * 0.7, -0.8, 0.8), minf(1.0, delta * 3.0))
+	_blick = lerp_angle(_blick, clampf(soll * 0.7, -0.8, 0.8), minf(1.0, delta * 3.0))
+	if absf(_blick) > 0.01:
 		_drehe("Bip01 Head", Vector3.UP, _blick)

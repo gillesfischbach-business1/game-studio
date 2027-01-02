@@ -153,8 +153,10 @@ func _himmel() -> void:
 func _haeuser() -> void:
 	var zufall := RandomNumberGenerator.new()
 	zufall.seed = 2026
-	var putz: Array = [Color(0.17, 0.14, 0.14), Color(0.12, 0.13, 0.18), Color(0.2, 0.17, 0.13), Color(0.13, 0.11, 0.12)].map(func(f): return material(f, 0.9))
-	var dach := material(Color(0.07, 0.04, 0.05), 0.8)
+	var putz: Array = [["red_brick_plaster_patch_02", Color(0.55, 0.45, 0.45)], ["painted_plaster_wall", Color(0.42, 0.45, 0.6)],
+		["yellow_plaster", Color(0.55, 0.47, 0.36)], ["brick_wall_001", Color(0.5, 0.4, 0.4)]].map(func(p): return foto_material(p[0], Vector3(0.4, 0.4, 0.4), p[1]))
+	var daecher: Array = ["grey_roof_tiles", "clay_roof_tiles_02"].map(func(n): return foto_material(n, Vector3(0.5, 0.5, 0.5), Color(0.45, 0.4, 0.42)))
+	var rahmen := material(Color(0.32, 0.3, 0.28), 0.6)
 	var fenster: Array = [Color(1.0, 0.75, 0.4), Color(1.0, 0.86, 0.6), Color(0.55, 0.7, 1.0)].map(func(f): return leuchtend(f, 0.9))
 	var dunkel := material(Color(0.04, 0.05, 0.08), 0.2, 0.4)
 	# Anfang, Richtung der Zeile, Länge, Drehung (die Vorderseite zeigt zum Platz)
@@ -171,11 +173,22 @@ func _haeuser() -> void:
 			kasten(n, Vector3(breite - 0.15, hoehe, 7.0), putz[zufall.randi() % putz.size()], Vector3(0, hoehe / 2.0, -3.5))
 			var giebel := PrismMesh.new()
 			giebel.size = Vector3(breite - 0.15, 2.4, 7.0)
-			netz(n, giebel, dach, Vector3(0, hoehe + 1.2, -3.5))
+			netz(n, giebel, daecher[zufall.randi() % daecher.size()], Vector3(0, hoehe + 1.2, -3.5))
+			kasten(n, Vector3(breite, 0.18, 7.3), rahmen, Vector3(0, hoehe, -3.5))
+			kasten(n, Vector3(0.6, 1.3, 0.6), putz[3], Vector3(breite * 0.25, hoehe + 2.2, -3.5))
+			kasten(n, Vector3(1.1, 2.2, 0.08), material(Color(0.07, 0.04, 0.03), 0.5), Vector3(-breite * 0.3, 1.1, 0.03))
 			for stock in int((hoehe - 1.5) / 2.6):
 				for i in int(breite / 2.2):
 					var mat: Material = fenster[zufall.randi() % fenster.size()] if zufall.randf() < 0.3 else dunkel
-					kasten(n, Vector3(0.9, 1.35, 0.05), mat, Vector3((i - (int(breite / 2.2) - 1) / 2.0) * 2.1, 2.0 + stock * 2.6, 0.02))
+					var mitte := Vector3((i - (int(breite / 2.2) - 1) / 2.0) * 2.1, 2.7 + stock * 2.6, 0.02)
+					if mitte.y + 0.9 > hoehe:
+						continue
+					kasten(n, Vector3(0.9, 1.35, 0.05), mat, mitte)
+					kasten(n, Vector3(0.05, 1.35, 0.08), rahmen, mitte)
+					for y in [-0.72, 0.72]:
+						kasten(n, Vector3(1.08, 0.1, 0.16), rahmen, mitte + Vector3(0, y, 0.02))
+					for x in [-0.49, 0.49]:
+						kasten(n, Vector3(0.1, 1.45, 0.1), rahmen, mitte + Vector3(x, 0, 0.01))
 			weg += breite
 
 func lichterkette(a: Vector3, b: Vector3, anzahl: int) -> void:
