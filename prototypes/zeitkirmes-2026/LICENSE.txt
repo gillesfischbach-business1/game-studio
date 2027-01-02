@@ -1,0 +1,54 @@
+Zeitkirmes 2026 – Lizenzbedingungen (Endnutzer-Lizenz), Version 1.1
+Stand: 30. Dezember 2026
+
+Rechteinhaber: [NAME / FIRMA EINTRAGEN], [ANSCHRIFT EINTRAGEN], [KONTAKT EINTRAGEN]
+(nachfolgend "Anbieter")
+
+1. Gegenstand
+Die Lizenz gilt für das Spiel "Zeitkirmes 2026" mit eigenem Programmcode, Texten, Grafiken,
+Klängen und Gestaltung. Bestandteile Dritter unterliegen ihren eigenen Lizenzen (Abschnitt 6).
+
+2. Nutzungsrecht
+Du darfst das Spiel unentgeltlich für private und nicht kommerzielle Zwecke nutzen.
+Lehrkräfte und gemeinnützige Bildungseinrichtungen dürfen es unentgeltlich im Unterricht
+und in Veranstaltungen ohne Eintrittsgeld zeigen und nutzen lassen. Das Recht ist einfach,
+nicht übertragbar und kann bei schweren Verstössen gegen diese Bedingungen enden.
+
+3. Ohne schriftliche Erlaubnis nicht gestattet
+a) das Spiel oder Teile davon verkaufen, vermieten oder kommerziell verwerten,
+b) es als eigene Arbeit ausgeben, Urheber- und Lizenzhinweise entfernen,
+c) veränderte Fassungen verbreiten, besonders mit geänderten Fakten oder Sichtweisen,
+   die den Eindruck erwecken, sie stammten vom Anbieter,
+d) es für irreführende politische Werbung oder Desinformation einsetzen.
+
+4. Erlaubt ohne Rückfrage
+Bildschirmfotos und kurze Videos für Berichte, Besprechungen, Unterricht und soziale Medien
+mit der Angabe "Zeitkirmes 2026". Deine selbst erstellte Jahresbilanz gehört dir.
+
+5. Inhalte, Meinungen, Richtigkeit
+Das Spiel ist ein Rückblick mit Stand 30. Dezember 2026 und kein Nachrichtendienst.
+Fakten stammen aus den im Spiel verlinkten Quellen und können sich ändern. Die dargestellten
+Sichtweisen sind vereinfacht und keine Empfehlung des Anbieters. Texte und Konzept wurden
+mit Unterstützung von KI erstellt. Verlinkte Seiten verantworten deren Betreiber.
+
+6. Bestandteile Dritter
+three.js (MIT), Texturen/Modelle/Himmelsbild von Poly Haven (CC0), Bewegungsdaten der CMU
+Graphics Lab Motion Capture Database. Siehe THIRD-PARTY-NOTICES.txt.
+
+7. Datenschutz
+Das Spiel sendet keine Antworten an den Anbieter und enthält kein Tracking. Antworten liegen
+ohne Zustimmung nur bis zum Schliessen des Tabs im Browser, mit Zustimmung bis zum Löschen.
+Die Plattform, die das Spiel ausliefert, verarbeitet technisch nötige Verbindungsdaten. Es
+gilt die Datenschutzerklärung im Spiel.
+
+8. Gewährleistung und Haftung
+Das Spiel wird unentgeltlich bereitgestellt. Für Schäden haftet der Anbieter nur bei Vorsatz
+und grober Fahrlässigkeit sowie in den Fällen, in denen die Haftung gesetzlich nicht
+ausgeschlossen werden darf (insbesondere Verletzung von Leben, Körper oder Gesundheit).
+
+9. Recht
+Es gilt das Recht des Grossherzogtums Luxemburg. Zwingende Verbraucherschutzvorschriften
+des Staates, in dem du wohnst, bleiben unberührt.
+
+Hinweis: Dieser Text ist ein Entwurf und keine Rechtsberatung. Vor einer Veröffentlichung
+sollte er ausgefüllt und anwaltlich geprüft werden.
