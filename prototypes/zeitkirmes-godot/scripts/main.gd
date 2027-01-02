@@ -13,6 +13,7 @@ var kamera: Camera3D
 var gewehr: Node3D
 var tafel: Label3D
 var staende: Staende
+var leben: Leben
 
 var yaw := 0.0
 var pitch := 0.03
@@ -67,6 +68,10 @@ func _ready() -> void:
 	add_child(staende)
 	staende.fahrt_gewuenscht.connect(func(): mitfahren(true))
 	staende.untertitel.connect(func(text): _untertitel.text = text)
+	leben = Leben.new()
+	leben.kamera = kamera
+	add_child(leben)
+	leben.untertitel.connect(func(text): _untertitel.text = text)
 	_gewehr_bauen()
 	_tafel_bauen()
 	_oberflaeche()
@@ -134,6 +139,11 @@ func _oberflaeche() -> void:
 	titel.text = "  Pause  \n\nDie Stimme ist künstlich erzeugt (Piper, „thorsten“).  "
 	titel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	spalte.add_child(titel)
+	var schalter := CheckButton.new()
+	schalter.text = "Schöne Effekte (Dunst, Partikel)"
+	schalter.button_pressed = true
+	schalter.toggled.connect(func(an): welt.effekte(an))
+	spalte.add_child(schalter)
 	for eintrag in [["Weiterspielen", func(): _pause(false)], ["Spiel beenden", func(): get_tree().quit()]]:
 		var knopf := Button.new()
 		knopf.text = eintrag[0]
@@ -178,7 +188,7 @@ func _pause(an: bool) -> void:
 	get_tree().paused = an
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for kind in get_children():
-		if kind is Welt or kind is Bude or kind is Betreiber or kind is Staende:
+		if kind is Welt or kind is Bude or kind is Betreiber or kind is Staende or kind is Leben:
 			kind.process_mode = Node.PROCESS_MODE_PAUSABLE
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if an else Input.MOUSE_MODE_CAPTURED
 
@@ -224,6 +234,7 @@ func feuern() -> void:
 	bude.schiessen(kamera.global_position + richtung * 0.7 + Vector3(0, -0.05, 0), richtung, kaliber)
 	munition -= 1
 	warten = 0.35
+	Formen.stoss(self, kamera.global_position + richtung * 0.9 + Vector3(0, -0.12, 0), Color(0.8, 0.8, 0.85, 0.2), false, 0.07, 0.25)
 	var k: float = Ballistik.KALIBER[kaliber].kick
 	pitch += k
 	yaw += randf_range(-0.5, 0.5) * k
@@ -352,6 +363,7 @@ func _gehen(delta: float) -> void:
 	var schritt := Basis(Vector3.UP, yaw) * Vector3(e.x, 0, e.y).normalized() * tempo * delta
 	kamera.position.x = clampf(kamera.position.x + schritt.x, -7.0, 7.0)
 	kamera.position.z = clampf(kamera.position.z + schritt.z, TRESEN.z, 60.0)
+	kamera.position = leben.ausweichen(kamera.position)
 
 func _anzeigen() -> void:
 	_kreuz.visible = amGewehr

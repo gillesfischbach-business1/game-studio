@@ -12,6 +12,9 @@ var kuerzel := "m002"
 var stimmen := "res://assets/stimme/"
 ## Ab dieser Entfernung wird die Figur weder gezeichnet noch bewegt (0 = immer).
 var sichtweite := 0.0
+## Leichte Färbung der Kleidung, damit gleiche Figuren verschieden aussehen.
+var toenung := Color.WHITE
+var _geste := 0.0
 var _skelett: Skeleton3D
 var _koerper: MeshInstance3D
 var _stimme: AudioStreamPlayer3D
@@ -27,6 +30,8 @@ var _blinzeln := 2.0
 func _ready() -> void:
 	_texte = load("res://data/dialog.json").data.duplicate()
 	_texte.merge(load("res://data/dialog_staende.json").data)
+	_texte.merge(load("res://data/dialog_besucher.json").data)
+	_zeit = randf() * 20.0
 	var figur: Node = load(figur_datei).instantiate()
 	add_child(figur)
 	_skelett = figur.find_children("*", "Skeleton3D", true, false)[0]
@@ -35,7 +40,7 @@ func _ready() -> void:
 	for i in _koerper.mesh.get_blend_shape_count():
 		_formen[String(_koerper.mesh.get_blend_shape_name(i)).trim_prefix("blendShape1.")] = i
 	_haltung()
-	for name in ["Bip01 Spine1", "Bip01 Head"]:
+	for name in ["Bip01 Spine1", "Bip01 Head", "Bip01 L Forearm", "Bip01 R Forearm"]:
 		var i := _skelett.find_bone(name)
 		_ruhe[name] = _skelett.get_bone_pose_rotation(i)
 	_bus = AudioServer.bus_count
@@ -64,6 +69,8 @@ func _materialien() -> void:
 			m.normal_texture = load(p + art + "_normal.jpg")
 			m.roughness = 0.62 if art == "head" else 0.8
 			m.metallic_specular = 0.3
+			if art == "body":
+				m.albedo_color = toenung
 		_koerper.set_surface_override_material(i, m)
 
 ## Dreht einen Knochen um eine Achse im Raum der Figur.
@@ -79,6 +86,10 @@ func _haltung() -> void:
 	_drehe("Bip01 R UpperArm", Vector3.BACK, deg_to_rad(33))
 	_drehe("Bip01 L Forearm", Vector3.RIGHT, deg_to_rad(-14))
 	_drehe("Bip01 R Forearm", Vector3.RIGHT, deg_to_rad(-14))
+
+func stimmhoehe(h: float) -> void:
+	_stimme.pitch_scale = h
+	_stimme.unit_size = 3.0
 
 func spricht_gerade() -> bool:
 	return _stimme.playing
@@ -126,6 +137,12 @@ func _process(delta: float) -> void:
 	_skelett.set_bone_pose_rotation(_skelett.find_bone("Bip01 Head"), _ruhe["Bip01 Head"])
 	_drehe("Bip01 Spine1", Vector3.RIGHT, sin(_zeit * 1.6) * 0.012)
 	_drehe("Bip01 Spine1", Vector3.BACK, sin(_zeit * 0.45) * 0.015)
+	# Beim Reden bewegt sich ein Unterarm mit
+	_geste = lerpf(_geste, 1.0 if _stimme.playing else 0.0, minf(1.0, delta * 3.0))
+	var arm := "Bip01 R Forearm" if fmod(_zeit, 14.0) < 7.0 else "Bip01 L Forearm"
+	for name in ["Bip01 L Forearm", "Bip01 R Forearm"]:
+		_skelett.set_bone_pose_rotation(_skelett.find_bone(name), _ruhe[name])
+	_drehe(arm, Vector3.RIGHT, -_geste * (0.75 + 0.25 * sin(_zeit * 3.1)))
 	if blickziel:
 		var d := to_local(blickziel.global_position)
 		var soll := atan2(d.x, d.z)

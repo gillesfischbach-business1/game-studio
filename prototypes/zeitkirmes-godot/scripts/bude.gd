@@ -13,12 +13,11 @@ var _uhr := 0.0
 
 func _ready() -> void:
 	var holz := Welt.foto_material("brown_planks_05")
-	var stoff := Welt.foto_material("fabric_pattern_07", Vector3.ONE, Color(0.75, 0.16, 0.24))
-	Welt.kasten(self, Vector3(8, 4.6, 0.25), holz, Vector3(0, 2.3, -4.2))
+	Welt.kasten(self, Vector3(8, 5.3, 0.25), holz, Vector3(0, 2.65, -4.2))
 	for x in [-4.0, 4.0]:
 		Welt.kasten(self, Vector3(0.25, 4.6, 6.0), holz, Vector3(x, 2.3, -1.2))
 		Welt.kasten(self, Vector3(0.2, 4.6, 0.2), holz, Vector3(x, 2.3, 1.9))
-	Welt.kasten(self, Vector3(8.6, 0.2, 6.8), stoff, Vector3(0, 4.75, -1.1), Vector3(0.08, 0, 0))
+	Formen.markise(self, 8.8, 6.8, 5.0, 4.65, Color(0.62, 0.07, 0.1), Vector3(0, 0, -1.1))
 	Welt.kasten(self, Vector3(8.2, 1.05, 0.6), holz, Vector3(0, 0.53, 1.9))
 	Welt.kasten(self, Vector3(8.3, 0.1, 0.8), Welt.material(Color(0.23, 0.11, 0.06), 0.25), Vector3(0, 1.1, 1.9))
 	for p in [[2.0, -3.2, 7.6, 0.5], [1.2, -2.4, 6.6, 0.45]]:
@@ -29,6 +28,10 @@ func _ready() -> void:
 	Welt.licht(self, Vector3(0, 4.0, -1.6), Color(1.0, 0.85, 0.63), 3.0, 9.0, true)
 	Welt.licht(self, Vector3(0, 3.6, 1.6), Color(1.0, 0.8, 0.6), 1.2, 6.0)
 	_ziele_bauen()
+	var beweglich: Array = ziele.map(func(z): return z.knoten)
+	Formen.verschmelzen(self, beweglich)
+	for knoten: Node3D in beweglich:
+		Formen.verschmelzen(knoten)
 
 func _schild() -> void:
 	Welt.kasten(self, Vector3(6.4, 1.1, 0.12), Welt.material(Color(0.13, 0.02, 0.05), 0.5), Vector3(0, 5.45, 2.25))
@@ -57,11 +60,7 @@ func _ziele_bauen() -> void:
 	for i in 5:
 		var g := Node3D.new()
 		g.position = Vector3(-3 + i * 1.5, 2.05, -3.2)
-		var k := Welt.kugel(g, 0.22, blech, Vector3(0, 0.22, 0))
-		k.scale = Vector3(1.35, 0.9, 0.35)
-		var kopf := Welt.kugel(g, 0.12, blech, Vector3(0.24, 0.48, 0))
-		kopf.scale.z = 0.5
-		Welt.kasten(g, Vector3(0.14, 0.06, 0.05), Welt.material(Color(0.85, 0.33, 0.12)), Vector3(0.4, 0.46, 0))
+		Formen.blechente(g, blech)
 		_ziel("ente", g, Vector3(0, 0.26, 0), 0.28, 0.8, {"versatz": i})
 	var holz := Welt.foto_material("brown_planks_05")
 	for i in 4:
@@ -81,20 +80,13 @@ func _ziele_bauen() -> void:
 	for i in 7:
 		var g := Node3D.new()
 		g.position = Vector3(-3 + i, 3.35, -3.6)
-		var b := Welt.kugel(g, 0.2, Welt.material(farben[i % 5], 0.15), Vector3.ZERO)
-		b.scale.y = 1.18
+		Formen.ballon(g, 0.19, farben[i % 5], Vector3.ZERO)
+		Formen.seil(g, Vector3(0, -0.28, 0), Vector3(0.05, -0.75, 0), -0.04, 0.004, 6)
 		_ziel("ballon", g, Vector3.ZERO, 0.2, 0.2, {"versatz": i})
 	for n in 2:
 		var g := Node3D.new()
 		g.position = Vector3(-3.4 if n == 0 else 3.4, 2.47, -3.6)
-		var fell := Welt.material(Color(0.54, 0.35, 0.2) if n == 0 else Color(0.85, 0.63, 0.75), 1.0)
-		Welt.kugel(g, 0.22, fell, Vector3(0, 0.32, 0))
-		Welt.kugel(g, 0.17, fell, Vector3(0, 0.66, 0))
-		for s in [-1.0, 1.0]:
-			Welt.kugel(g, 0.075, fell, Vector3(s * 0.13, 0.8, 0))
-			Welt.kugel(g, 0.1, fell, Vector3(s * 0.23, 0.4, 0.03))
-			Welt.kugel(g, 0.11, fell, Vector3(s * 0.13, 0.09, 0.08))
-			Welt.kugel(g, 0.022, Welt.material(Color(0.05, 0.05, 0.05), 0.2), Vector3(s * 0.06, 0.69, 0.16))
+		Formen.teddy(g, Color(0.54, 0.35, 0.2) if n == 0 else Color(0.85, 0.55, 0.7))
 		_ziel("stoff", g, Vector3(0, 0.45, 0), 0.34, 0.8)
 		Welt.kasten(self, Vector3(0.9, 0.1, 0.5), holz, Vector3(g.position.x, 2.42, -3.6))
 
@@ -182,6 +174,11 @@ func _fliegen(g: Dictionary, delta: float) -> bool:
 					z.knoten.visible = false
 				elif z.art == "stoff":
 					z.tempo = g.v * 0.04 + Vector3(0, 1.2, 0)
+			match z.art:
+				"ballon": Formen.stoss(self, mitte_von(z), Color(1.0, 0.5, 0.6), false, 0.09)
+				"ente": Formen.stoss(self, g.pos, Color(1.0, 0.75, 0.3), true, 0.04)
+				"holz": Formen.stoss(self, g.pos, Color(0.65, 0.45, 0.25), false, 0.05)
+				_: Formen.stoss(self, g.pos, Color(0.85, 0.75, 0.65), false, 0.08, -1.0)
 			getroffen.emit(z.art, z.unten)
 			if not durch:
 				return false

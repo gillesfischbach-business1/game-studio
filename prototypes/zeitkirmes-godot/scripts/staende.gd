@@ -51,6 +51,7 @@ func _ready() -> void:
 	_zelt_bauen()
 	_gasse_bauen()
 	_kasse_bauen()
+	Formen.verschmelzen(self, liste.map(func(s): return s.betreiber.get_parent()))
 	_oberflaeche()
 	laden()
 
@@ -81,13 +82,14 @@ func _stand_bauen(def: Dictionary, pos: Vector3, dreh: float, nr: int) -> void:
 	var zahl := int(def.color)
 	var farbe := Color8((zahl >> 16) & 255, (zahl >> 8) & 255, zahl & 255)
 	var holz := Welt.foto_material("brown_planks_05")
-	var stoff := Welt.foto_material("fabric_pattern_07", Vector3.ONE, farbe.darkened(0.25))
 	Welt.kasten(n, Vector3(4.4, 1.05, 0.5), holz, Vector3(0, 0.53, 1.2))
 	Welt.kasten(n, Vector3(4.5, 0.08, 0.7), Welt.material(Color(0.23, 0.11, 0.06), 0.3), Vector3(0, 1.09, 1.2))
 	Welt.kasten(n, Vector3(4.4, 3.3, 0.2), holz, Vector3(0, 1.65, -1.3))
 	for x in [-2.15, 2.15]:
 		Welt.kasten(n, Vector3(0.12, 3.3, 0.12), holz, Vector3(x, 1.65, 1.35))
-	Welt.kasten(n, Vector3(4.8, 0.15, 3.3), stoff, Vector3(0, 3.35, 0), Vector3(0.1, 0, 0))
+	Formen.markise(n, 4.9, 3.3, 3.55, 3.22, farbe.darkened(0.15))
+	Formen.vorhang(n, 4.1, 3.1, farbe.darkened(0.5), Vector3(0, 0.1, -1.1))
+	_auslage(n, nr, farbe)
 	Welt.kasten(n, Vector3(4.6, 0.75, 0.1), Welt.material(Color(0.07, 0.05, 0.1), 0.5), Vector3(0, 3.75, 1.65))
 	for y in [3.36, 4.14]:
 		Welt.kasten(n, Vector3(4.7, 0.05, 0.14), Welt.leuchtend(farbe, 2.0), Vector3(0, y, 1.66))
@@ -97,7 +99,7 @@ func _stand_bauen(def: Dictionary, pos: Vector3, dreh: float, nr: int) -> void:
 	_schrift(n, str(def.topic), 56, 0.0028, Vector3(0, 3.53, 1.72), farbe.lightened(0.45))
 	for i in 12:
 		Welt.kugel(n, 0.05, Welt.leuchtend(farbe.lightened(0.4), 4.0), Vector3(-2.2 + i * 0.4, 3.2, 1.7))
-	_licht(n, Vector3(0, 2.8, 0.7), farbe.lerp(Color(1, 0.88, 0.72), 0.7), 2.0, 5.5)
+	var lampe := _licht(n, Vector3(0, 2.8, 0.7), farbe.lerp(Color(1, 0.88, 0.72), 0.7), 2.0, 5.5)
 	_requisit(n, str(def.id), farbe)
 
 	var b := Betreiber.new()
@@ -110,7 +112,31 @@ func _stand_bauen(def: Dictionary, pos: Vector3, dreh: float, nr: int) -> void:
 	b.blickziel = kamera
 	n.add_child(b)
 	b.spricht.connect(func(t): untertitel.emit(t))
+	Formen.verschmelzen(n, [_rad] if _rad else [])
 	liste.append({"def": def, "pos": pos, "betreiber": b, "gegruesst": false})
+
+## Regal mit Preisen an der Rückwand und Gläser auf dem Tresen.
+func _auslage(n: Node3D, nr: int, farbe: Color) -> void:
+	var holz := Welt.foto_material("brown_planks_05", Vector3(2, 2, 2))
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = 100 + nr
+	var pelze := [Color(0.5, 0.32, 0.18), Color(0.8, 0.55, 0.65), Color(0.75, 0.68, 0.55), Color(0.35, 0.5, 0.75)]
+	for y in [1.55, 2.25]:
+		Welt.kasten(n, Vector3(2.5, 0.06, 0.32), holz, Vector3(-0.75, y, -0.9))
+		for i in 5:
+			var x := -1.8 + i * 0.52
+			if zufall.randf() < 0.55:
+				var t := Node3D.new()
+				t.position = Vector3(x, y + 0.03, -0.9)
+				t.scale = Vector3.ONE * zufall.randf_range(0.42, 0.55)
+				t.rotation.y = zufall.randf_range(-0.4, 0.4)
+				n.add_child(t)
+				Formen.teddy(t, pelze[zufall.randi() % pelze.size()])
+			else:
+				var glas := Welt.material(Color.from_hsv(zufall.randf(), 0.7, 0.8), 0.06, 0.2)
+				Welt.netz(n, Formen.drehkoerper([Vector2(0, 0), Vector2(0.09, 0.01), Vector2(0.1, 0.22), Vector2(0.035, 0.3), Vector2(0.032, 0.4), Vector2(0, 0.41)], 16), glas, Vector3(x, y + 0.03, -0.9))
+	for x in [-1.75, -1.45, 1.6]:
+		Welt.netz(n, Formen.drehkoerper([Vector2(0, 0), Vector2(0.075, 0.01), Vector2(0.095, 0.11), Vector2(0.06, 0.18), Vector2(0.065, 0.2), Vector2(0, 0.2)], 16), Welt.material(farbe.lightened(0.2), 0.08, 0.4), Vector3(x, 1.13, 1.2))
 
 ## Ein kleines Erkennungszeichen je Thema, seitlich neben dem Betreiber.
 func _requisit(n: Node3D, id: String, farbe: Color) -> void:
@@ -215,6 +241,7 @@ func _gasse_bauen() -> void:
 	var mast := Welt.material(Color(0.08, 0.08, 0.09), 0.4, 0.8)
 	for z in [16.5, 23.5, 30.5, 37.5, 44.5, 51.5]:
 		var farben := [Color(1, 0.78, 0.35), Color(1, 0.35, 0.3), Color(0.4, 0.8, 1), Color(0.55, 1, 0.55)]
+		Formen.seil(self, Vector3(-6.6, 4.66, z), Vector3(6.6, 4.66, z), 0.4, 0.01, 20)
 		for i in 20:
 			var t := i / 19.0
 			Welt.kugel(self, 0.05, Welt.leuchtend(farben[i % 4], 4.0), Vector3(lerpf(-6.6, 6.6, t), 4.6 - sin(t * PI) * 0.4, z))

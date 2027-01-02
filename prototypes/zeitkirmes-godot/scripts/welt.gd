@@ -20,6 +20,7 @@ void sky() {
 """
 
 var rad: Node3D
+var umgebung: Environment
 var _gondeln: Array[Node3D] = []
 var _tempo := 0.08
 var _gefahren := 0.0
@@ -69,8 +70,8 @@ static func kugel(eltern: Node3D, radius: float, mat: Material, pos: Vector3) ->
 	var s := SphereMesh.new()
 	s.radius = radius
 	s.height = radius * 2.0
-	s.radial_segments = 20
-	s.rings = 12
+	s.radial_segments = 8 if radius < 0.1 else 16
+	s.rings = 4 if radius < 0.1 else 8
 	return netz(eltern, s, mat, pos)
 
 static func licht(eltern: Node3D, pos: Vector3, farbe: Color, energie: float, reichweite: float, schatten := false) -> OmniLight3D:
@@ -85,7 +86,9 @@ static func licht(eltern: Node3D, pos: Vector3, farbe: Color, energie: float, re
 
 func _ready() -> void:
 	_himmel()
-	kasten(self, Vector3(240, 0.2, 300), foto_material("cobblestone_floor_08", Vector3(0.35, 0.35, 0.35), Color(0.75, 0.75, 0.8)), Vector3(0, -0.1, 20))
+	var pflaster := foto_material("cobblestone_floor_08", Vector3(0.35, 0.35, 0.35), Color(0.72, 0.72, 0.77))
+	pflaster.roughness = 0.6 # leicht feucht: die Lampen spiegeln sich
+	kasten(self, Vector3(240, 0.2, 300), pflaster, Vector3(0, -0.1, 20))
 	_riesenrad(Vector3(9, 0, -34))
 	_haeuser()
 	_bude(Vector3(-10, 0, -6), 0.9, Color(0.16, 0.45, 0.62))
@@ -98,6 +101,8 @@ func _ready() -> void:
 	for x in [-8.0, 8.0]:
 		for z in [3.0, 9.0]:
 			kasten(self, Vector3(0.14, 4.7, 0.14), material(Color(0.08, 0.08, 0.09), 0.4, 0.8), Vector3(x, 2.35, z))
+	Formen.verschmelzen(self, [rad])
+	Formen.verschmelzen(rad, _gondeln)
 
 func _himmel() -> void:
 	var code := Shader.new()
@@ -117,9 +122,21 @@ func _himmel() -> void:
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.06
 	env.ssao_enabled = true
+	env.ssao_radius = 0.9
+	env.ssao_intensity = 3.0
+	env.ssao_power = 1.8
+	env.ssil_enabled = false # kostet auf älteren Grafikkarten zu viel
+	env.ssil_intensity = 1.2
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.014
+	env.volumetric_fog_albedo = Color(0.75, 0.72, 0.8)
+	env.volumetric_fog_length = 48.0
+	env.volumetric_fog_sky_affect = 0.0
+	RenderingServer.environment_set_volumetric_fog_volume_size(48, 48)
+	umgebung = env
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.09, 0.08, 0.16)
-	env.fog_density = 0.008
+	env.fog_density = 0.004
 	env.fog_sky_affect = 0.1
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -127,8 +144,9 @@ func _himmel() -> void:
 	var mond := DirectionalLight3D.new()
 	mond.rotation_degrees = Vector3(-50, 35, 0)
 	mond.light_color = Color(0.55, 0.65, 1.0)
-	mond.light_energy = 0.25
+	mond.light_energy = 0.4
 	mond.shadow_enabled = true
+	mond.light_angular_distance = 1.5
 	add_child(mond)
 
 ## Häuserzeilen rund um den Platz, damit er auch vom Riesenrad aus in einer Stadt liegt.
@@ -163,6 +181,7 @@ func _haeuser() -> void:
 func lichterkette(a: Vector3, b: Vector3, anzahl: int) -> void:
 	var farben := [Color(1, 0.78, 0.35), Color(1, 0.35, 0.3), Color(0.4, 0.8, 1), Color(0.55, 1, 0.55)]
 	var mats: Array = farben.map(func(f): return leuchtend(f, 4.0))
+	Formen.seil(self, a + Vector3(0, 0.06, 0), b + Vector3(0, 0.06, 0), 0.45, 0.01, 20)
 	for i in anzahl:
 		var t := float(i) / float(anzahl - 1)
 		var p := a.lerp(b, t)
@@ -175,12 +194,12 @@ func _bude(pos: Vector3, dreh: float, farbe: Color) -> void:
 	n.rotation.y = dreh
 	add_child(n)
 	var holz := foto_material("brown_planks_05")
-	var stoff := foto_material("fabric_pattern_07", Vector3.ONE, farbe)
 	kasten(n, Vector3(4, 1.1, 0.5), holz, Vector3(0, 0.55, 1.2))
 	kasten(n, Vector3(4, 3.2, 0.2), holz, Vector3(0, 1.6, -1.2))
 	for x in [-1.95, 1.95]:
 		kasten(n, Vector3(0.12, 3.2, 0.12), holz, Vector3(x, 1.6, 1.3))
-	kasten(n, Vector3(4.4, 0.15, 3.2), stoff, Vector3(0, 3.25, 0), Vector3(0.1, 0, 0))
+	Formen.markise(n, 4.5, 3.2, 3.45, 3.1, farbe)
+	Formen.vorhang(n, 3.8, 3.0, farbe.darkened(0.35), Vector3(0, 0.1, -1.0))
 	for i in 13:
 		kugel(n, 0.05, leuchtend(Color(1, 0.8, 0.45), 4.0), Vector3(-2.1 + i * 0.35, 3.0, 1.65))
 	licht(n, Vector3(0, 2.6, 0.6), farbe.lightened(0.5), 1.6, 6.0)
@@ -234,3 +253,12 @@ func _process(delta: float) -> void:
 	_gefahren += delta * _tempo
 	for g in _gondeln:
 		g.rotation.z = -rad.rotation.z
+
+## Aufwendige Effekte ein- oder ausschalten (für langsamere Computer).
+func effekte(an: bool) -> void:
+	umgebung.ssao_enabled = an
+	umgebung.volumetric_fog_enabled = an
+	umgebung.fog_density = 0.004 if an else 0.008
+	for p in get_tree().get_nodes_in_group("partikel"):
+		p.visible = an
+

@@ -112,6 +112,16 @@ func _staende_pruefen() -> void:
 	await _warte(0.5)
 	await _bild("13_lichter")
 	await _rad_pruefen()
+	var leben: Leben = spiel.leben
+	_pruefe("Besucher auf dem Platz (%d)" % leben.figuren.size(), leben.figuren.size() >= 12)
+	_blick(Vector3(1.3, 1.72, 9.6), Vector3(3.4, 1.3, 12.5))
+	leben.neu_beginnen()
+	await _warte(1.2)
+	_pruefe("Besucher unterhalten sich", leben.figuren.any(func(f): return f.spricht_gerade()))
+	await _bild("17_besucher")
+	_blick(Vector3(2.4, 1.72, 5.4), Vector3(5.4, 1.3, 3.2))
+	await _warte(1.5)
+	await _bild("18_mandeln")
 	# Bildrate ohne gleichzeitiges Speichern von Bildern messen
 	for ort in [["Start_Gasse", 13.0, 30.0], ["Mitte_Gasse", 30.0, 50.0], ["Zelt", 55.0, 62.0]]:
 		_blick(Vector3(0, 1.72, ort[1]), Vector3(0, 2.0, ort[2]))
@@ -144,6 +154,23 @@ func _rad_pruefen() -> void:
 	await _bild("16_riesenrad")
 	await _warte(4.0)
 	_pruefe("Fahrt endet nach einer Runde am Boden", not spiel.faehrt and spiel.kamera.position.y < 2.0)
+
+## Bildrate in der Gasse, während jeweils ein Effekt ausgeschaltet ist.
+func _messen() -> void:
+	var env: Environment = spiel.welt.umgebung
+	_blick(Vector3(0, 1.72, 30.0), Vector3(0, 2.0, 50.0))
+	var schritte := [["alles_an", func(): pass], ["ohne_ssil", func(): env.ssil_enabled = false],
+		["ohne_dunst", func(): env.volumetric_fog_enabled = false], ["ohne_ssao", func(): env.ssao_enabled = false],
+		["ohne_glow", func(): env.glow_enabled = false],
+		["ohne_partikel", func(): get_tree().call_group("partikel", "hide")],
+		["ohne_figuren", func():
+			for f in spiel.leben.figuren: f.process_mode = Node.PROCESS_MODE_DISABLED; f.hide()],
+		["ohne_baeume", func():
+			for m in spiel.leben.find_children("*", "MultiMeshInstance3D", true, false): m.hide()]]
+	for s in schritte:
+		s[1].call()
+		await _warte(3.0)
+		print("BILDRATE_", s[0], " ", Engine.get_frames_per_second(), " Zeichenaufträge ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 
 func _lauf() -> void:
 	await _warte(2.0)
@@ -200,5 +227,7 @@ func _lauf() -> void:
 	await _bild("05_uebersicht")
 	print("BILDRATE ", Engine.get_frames_per_second())
 	await _staende_pruefen()
+	if OS.get_cmdline_user_args().has("--messen"):
+		await _messen()
 	print("ERGEBNIS Fehler: ", fehler)
 	get_tree().quit(1 if fehler > 0 else 0)
