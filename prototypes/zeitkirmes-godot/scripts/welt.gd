@@ -2,9 +2,28 @@ class_name Welt
 extends Node3D
 ## Festplatz bei Nacht: Himmel, Boden, Lichterketten, Riesenrad, Nachbarbuden.
 
+const STERNENHIMMEL := """
+shader_type sky;
+
+float zufall(vec3 p) {
+	return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55);
+}
+
+void sky() {
+	float hoehe = clamp(EYEDIR.y, 0.0, 1.0);
+	vec3 farbe = mix(vec3(0.075, 0.055, 0.11), vec3(0.008, 0.012, 0.045), pow(hoehe, 0.45));
+	vec3 zelle = floor(EYEDIR * 220.0);
+	float stern = step(0.9965, zufall(zelle));
+	float rund = smoothstep(0.5, 0.1, length(fract(EYEDIR * 220.0) - 0.5));
+	COLOR = farbe + vec3(0.9, 0.93, 1.0) * stern * rund * zufall(zelle + 1.0) * smoothstep(0.02, 0.2, hoehe);
+}
+"""
+
 var rad: Node3D
 var _gondeln: Array[Node3D] = []
-var _zeit := 0.0
+var _tempo := 0.08
+var _gefahren := 0.0
+var _sitz: Node3D
 
 static func material(farbe: Color, rauh := 0.7, metall := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -66,8 +85,9 @@ static func licht(eltern: Node3D, pos: Vector3, farbe: Color, energie: float, re
 
 func _ready() -> void:
 	_himmel()
-	kasten(self, Vector3(90, 0.2, 140), foto_material("cobblestone_floor_08", Vector3(0.35, 0.35, 0.35), Color(0.75, 0.75, 0.8)), Vector3(0, -0.1, 20))
+	kasten(self, Vector3(240, 0.2, 300), foto_material("cobblestone_floor_08", Vector3(0.35, 0.35, 0.35), Color(0.75, 0.75, 0.8)), Vector3(0, -0.1, 20))
 	_riesenrad(Vector3(9, 0, -34))
+	_haeuser()
 	_bude(Vector3(-10, 0, -6), 0.9, Color(0.16, 0.45, 0.62))
 	_bude(Vector3(10, 0, -5), -0.9, Color(0.55, 0.38, 0.1))
 	_bude(Vector3(-11, 0, 4), 1.5, Color(0.3, 0.18, 0.5))
@@ -80,14 +100,15 @@ func _ready() -> void:
 			kasten(self, Vector3(0.14, 4.7, 0.14), material(Color(0.08, 0.08, 0.09), 0.4, 0.8), Vector3(x, 2.35, z))
 
 func _himmel() -> void:
-	var pan := PanoramaSkyMaterial.new()
-	pan.panorama = load("res://assets/tex/night.jpg")
+	var code := Shader.new()
+	code.code = STERNENHIMMEL
+	var himmel := ShaderMaterial.new()
+	himmel.shader = code
 	var sky := Sky.new()
-	sky.sky_material = pan
+	sky.sky_material = himmel
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.background_energy_multiplier = 0.7
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.22, 0.27, 0.45)
 	env.ambient_light_energy = 0.55
@@ -109,6 +130,35 @@ func _himmel() -> void:
 	mond.light_energy = 0.25
 	mond.shadow_enabled = true
 	add_child(mond)
+
+## Häuserzeilen rund um den Platz, damit er auch vom Riesenrad aus in einer Stadt liegt.
+func _haeuser() -> void:
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = 2026
+	var putz: Array = [Color(0.17, 0.14, 0.14), Color(0.12, 0.13, 0.18), Color(0.2, 0.17, 0.13), Color(0.13, 0.11, 0.12)].map(func(f): return material(f, 0.9))
+	var dach := material(Color(0.07, 0.04, 0.05), 0.8)
+	var fenster: Array = [Color(1.0, 0.75, 0.4), Color(1.0, 0.86, 0.6), Color(0.55, 0.7, 1.0)].map(func(f): return leuchtend(f, 0.9))
+	var dunkel := material(Color(0.04, 0.05, 0.08), 0.2, 0.4)
+	# Anfang, Richtung der Zeile, Länge, Drehung (die Vorderseite zeigt zum Platz)
+	for zeile in [[Vector3(-34, 0, -55), Vector3.BACK, 140.0, PI / 2], [Vector3(34, 0, -55), Vector3.BACK, 140.0, -PI / 2],
+			[Vector3(-34, 0, -55), Vector3.RIGHT, 68.0, 0.0], [Vector3(-34, 0, 85), Vector3.RIGHT, 68.0, PI]]:
+		var weg := 0.0
+		while weg < zeile[2]:
+			var breite := zufall.randf_range(6.0, 11.0)
+			var hoehe := zufall.randf_range(6.0, 12.0)
+			var n := Node3D.new()
+			n.position = zeile[0] + zeile[1] * (weg + breite / 2.0)
+			n.rotation.y = zeile[3]
+			add_child(n)
+			kasten(n, Vector3(breite - 0.15, hoehe, 7.0), putz[zufall.randi() % putz.size()], Vector3(0, hoehe / 2.0, -3.5))
+			var giebel := PrismMesh.new()
+			giebel.size = Vector3(breite - 0.15, 2.4, 7.0)
+			netz(n, giebel, dach, Vector3(0, hoehe + 1.2, -3.5))
+			for stock in int((hoehe - 1.5) / 2.6):
+				for i in int(breite / 2.2):
+					var mat: Material = fenster[zufall.randi() % fenster.size()] if zufall.randf() < 0.3 else dunkel
+					kasten(n, Vector3(0.9, 1.35, 0.05), mat, Vector3((i - (int(breite / 2.2) - 1) / 2.0) * 2.1, 2.0 + stock * 2.6, 0.02))
+			weg += breite
 
 func lichterkette(a: Vector3, b: Vector3, anzahl: int) -> void:
 	var farben := [Color(1, 0.78, 0.35), Color(1, 0.35, 0.3), Color(0.4, 0.8, 1), Color(0.55, 1, 0.55)]
@@ -159,8 +209,28 @@ func _riesenrad(pos: Vector3) -> void:
 		kasten(g, Vector3(1.2, 1.0, 1.0), material(farben[i % 4], 0.35, 0.3), Vector3(0, -0.8, 0))
 		_gondeln.append(g)
 
+## Steigt in die unterste Gondel. Eine Fahrt ist eine ganze Umdrehung.
+func einsteigen(tempo := 0.2) -> void:
+	_sitz = _gondeln[0]
+	for g in _gondeln:
+		if g.global_position.y < _sitz.global_position.y:
+			_sitz = g
+	_tempo = tempo
+	_gefahren = 0.0
+
+func aussteigen() -> void:
+	_sitz = null
+	_tempo = 0.08
+
+func fahrt_fertig() -> bool:
+	return _gefahren >= TAU
+
+## Wo die Augen beim Mitfahren sind: vorne an der Gondel, mit Blick über den Platz.
+func sitzplatz() -> Vector3:
+	return _sitz.global_position + Vector3(0, -0.35, 1.0)
+
 func _process(delta: float) -> void:
-	_zeit += delta
-	rad.rotation.z = _zeit * 0.08
+	rad.rotation.z = fposmod(rad.rotation.z + delta * _tempo, TAU)
+	_gefahren += delta * _tempo
 	for g in _gondeln:
 		g.rotation.z = -rad.rotation.z

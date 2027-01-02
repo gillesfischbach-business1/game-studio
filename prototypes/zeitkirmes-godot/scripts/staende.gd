@@ -4,17 +4,25 @@ extends Node3D
 ## und am Ende das stille Zelt. Inhalte kommen aus data/staende.json.
 
 signal untertitel(text: String)
+signal fahrt_gewuenscht
 
 const KUERZEL := ["m002", "m003", "m004", "m006", "m009", "m011"]
 const ZELT_POS := Vector3(0, 0, 62)
 const REICHWEITE := 3.6
+const KASSE := Vector3(-4.5, 0, 1.0)
 
 var kamera: Camera3D
 var daten: Dictionary
 ## Je Stand: {def, pos, betreiber, gegruesst}
 var liste: Array[Dictionary] = []
-## id -> {sicht: int (-1 = unentschieden), gewicht: int}. Wird nicht gespeichert.
+## id -> {sicht: int (-1 = unentschieden), gewicht: int}
 var notiert := {}
+## id -> ob richtig geschätzt wurde
+var geschaetzt := {}
+## Nur wenn angekreuzt, bleibt der Stand nach dem Beenden auf diesem PC.
+var merken := false
+var speicherpfad := "user://meine_antworten.json"
+var _lichtteile: Array[Node] = []
 var offen := ""
 var zelt_betreten := false
 var kerzen := 0
@@ -42,7 +50,9 @@ func _ready() -> void:
 		nr += 1
 	_zelt_bauen()
 	_gasse_bauen()
+	_kasse_bauen()
 	_oberflaeche()
+	laden()
 
 func _schrift(eltern: Node3D, text: String, groesse: int, pixel: float, pos: Vector3, farbe := Color(1, 0.95, 0.84)) -> Label3D:
 	var l := Label3D.new()
@@ -236,6 +246,8 @@ func nah() -> String:
 	for s in liste:
 		if _abstand(s.pos) < REICHWEITE:
 			return str(s.def.id)
+	if _abstand(KASSE) < 2.4:
+		return "rad"
 	return "zelt" if _abstand(ZELT_POS) < 5.0 else ""
 
 func stand(id: String) -> Dictionary:
@@ -313,6 +325,8 @@ func oeffnen(id: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if id == "zelt":
 		_zelt_zeigen()
+	elif id == "rad":
+		_bilanz_zeigen()
 	elif notiert.has(id):
 		_sichtweisen(stand(id))
 	else:
@@ -354,6 +368,8 @@ func schaetzen(id: String) -> void:
 	var tipp := regler.value
 	var gut := absf(tipp - float(g.value)) <= float(g.tol) + 0.0001
 	ergebnis = "richtig" if gut else "daneben"
+	geschaetzt[id] = gut
+	speichern()
 	_leeren()
 	_kopf(def)
 	_zeile("Gut geschätzt!" if gut else "Nicht ganz.", 28)
@@ -417,6 +433,7 @@ func notieren(id: String, gewicht: int, meldung: Label = null) -> void:
 	for i in wahl.size():
 		if wahl[i].button_pressed:
 			notiert[id] = {"sicht": -1 if i == wahl.size() - 1 else i, "gewicht": gewicht}
+			speichern()
 			if meldung:
 				meldung.text = "Notiert. Stempel %d von %d." % [notiert.size(), liste.size()]
 			stand(id).betreiber.sage("notiert", true)
@@ -454,8 +471,102 @@ func anzuenden() -> void:
 	@warning_ignore("integer_division")
 	var tiefe := 1.6 + (kerzen / 12) * 0.25
 	var p := ZELT_POS + Vector3(x, 0.98, tiefe)
-	Welt.kasten(self, Vector3(0.06, 0.14, 0.06), Welt.material(Color(0.9, 0.86, 0.75), 0.6), p)
-	Welt.kugel(self, 0.028, Welt.leuchtend(Color(1.0, 0.65, 0.2), 6.0), p + Vector3(0, 0.11, 0))
+	_lichtteile.append(Welt.kasten(self, Vector3(0.06, 0.14, 0.06), Welt.material(Color(0.9, 0.86, 0.75), 0.6), p))
+	_lichtteile.append(Welt.kugel(self, 0.028, Welt.leuchtend(Color(1.0, 0.65, 0.2), 6.0), p + Vector3(0, 0.11, 0)))
 	if kerzen % 4 == 0:
-		_licht(self, p + Vector3(0, 0.3, -0.2), Color(1.0, 0.65, 0.3), 0.5, 3.0)
+		_lichtteile.append(_licht(self, p + Vector3(0, 0.3, -0.2), Color(1.0, 0.65, 0.3), 0.5, 3.0))
 	kerzen += 1
+	speichern()
+
+# ---------------------------------------------------------------- Riesenrad und Speichern
+
+func _kasse_bauen() -> void:
+	var holz := Welt.foto_material("brown_planks_05")
+	Welt.kasten(self, Vector3(1.3, 1.05, 0.6), holz, KASSE + Vector3(0, 0.53, 0))
+	for x in [-0.6, 0.6]:
+		Welt.kasten(self, Vector3(0.08, 2.5, 0.08), holz, KASSE + Vector3(x, 1.25, -0.2))
+	Welt.kasten(self, Vector3(1.6, 0.6, 0.08), Welt.material(Color(0.07, 0.05, 0.1), 0.5), KASSE + Vector3(0, 2.3, -0.14))
+	for y in [1.98, 2.62]:
+		Welt.kasten(self, Vector3(1.65, 0.04, 0.1), Welt.leuchtend(Color(0.6, 0.45, 1.0), 2.5), KASSE + Vector3(0, y, -0.14))
+	_schrift(self, "Riesenrad", 96, 0.0026, KASSE + Vector3(0, 2.4, -0.08))
+	_schrift(self, "Mein 2026", 64, 0.0024, KASSE + Vector3(0, 2.13, -0.08), Color(0.8, 0.72, 1.0))
+	_licht(self, KASSE + Vector3(0, 2.0, 0.7), Color(0.85, 0.75, 1.0), 0.8, 3.5)
+
+func sicht_name(def: Dictionary, sicht: int) -> String:
+	return "Noch unentschieden" if sicht < 0 or sicht >= def.views.size() else str(def.views[sicht][0])
+
+## Die notierten Themen als Text, das wichtigste zuerst.
+func bilanz_text() -> String:
+	var themen := liste.filter(func(s): return notiert.has(s.def.id))
+	themen.sort_custom(func(a, b): return notiert[a.def.id].gewicht > notiert[b.def.id].gewicht)
+	var zeilen := themen.map(func(s): return "%s: %s (Wichtigkeit %d von 5)" % [s.def.topic, sicht_name(s.def, notiert[s.def.id].sicht), notiert[s.def.id].gewicht])
+	return "\n".join(zeilen)
+
+func _bilanz_zeigen() -> void:
+	_leeren()
+	_zeile("Mein 2026", 32, Color(1, 0.86, 0.5))
+	var text := bilanz_text()
+	if text == "":
+		_zeile("Dein Rückblick ist noch leer. Besuch ein paar Stände und komm dann wieder.")
+	else:
+		_zeile("Du hast dir zu %d von %d Themen eine Haltung notiert und %d Mal richtig geschätzt. Oben steht, was dir am wichtigsten ist." % [notiert.size(), liste.size(), geschaetzt.values().count(true)])
+		_zeile(text, 22)
+		_zeile("Frag dich selbst: Welches Thema hat dich überrascht? Wo würdest du heute anders antworten als vor dem Lesen?", 18, Color(0.7, 0.7, 0.8))
+		var kopieren := _knopf("Bilanz kopieren", func(): DisplayServer.clipboard_set("Mein 2026 auf der Zeitkirmes\n\n" + bilanz_text()))
+		kopieren.pressed.connect(func(): kopieren.text = "Kopiert")
+	_knopf("Mitfahren", func():
+		schliessen()
+		fahrt_gewuenscht.emit())
+	var haken := CheckBox.new()
+	haken.text = "Meine Antworten auf diesem PC merken"
+	haken.add_theme_font_size_override("font_size", 20)
+	haken.button_pressed = merken
+	haken.toggled.connect(merken_setzen)
+	_inhalt.add_child(haken)
+	_zeile("Ohne Haken ist beim Beenden alles weg. Deine Antworten können politische Meinungen zeigen: Merke sie nicht auf einem PC, den andere mitbenutzen. Nichts wird verschickt.", 16, Color(0.7, 0.7, 0.8))
+	var loeschen := _knopf("Meine Antworten löschen", func(): pass)
+	loeschen.pressed.connect(func():
+		if loeschen.text.begins_with("Wirklich"):
+			alles_loeschen()
+			_bilanz_zeigen()
+		else:
+			loeschen.text = "Wirklich löschen? Nochmals klicken")
+	_knopf("Schliessen (Esc)", schliessen)
+
+func merken_setzen(an: bool) -> void:
+	merken = an
+	if an:
+		speichern()
+	else:
+		DirAccess.remove_absolute(speicherpfad)
+
+func speichern() -> void:
+	if not merken:
+		return
+	var f := FileAccess.open(speicherpfad, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"notiert": notiert, "geschaetzt": geschaetzt, "kerzen": kerzen}))
+
+func laden() -> void:
+	if not FileAccess.file_exists(speicherpfad):
+		return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(speicherpfad))
+	if not d is Dictionary:
+		return
+	for id in d.get("notiert", {}):
+		if not stand(id).is_empty():
+			notiert[id] = {"sicht": int(d.notiert[id].sicht), "gewicht": int(d.notiert[id].gewicht)}
+	geschaetzt = d.get("geschaetzt", {})
+	for i in int(d.get("kerzen", 0)):
+		anzuenden()
+	merken = true
+	speichern()
+
+func alles_loeschen() -> void:
+	merken_setzen(false)
+	notiert.clear()
+	geschaetzt.clear()
+	for teil in _lichtteile:
+		teil.queue_free()
+	_lichtteile.clear()
+	kerzen = 0

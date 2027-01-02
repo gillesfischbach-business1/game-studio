@@ -111,11 +111,39 @@ func _staende_pruefen() -> void:
 	_pruefe("5 Lichter brennen", st.kerzen == 5)
 	await _warte(0.5)
 	await _bild("13_lichter")
+	await _rad_pruefen()
 	# Bildrate ohne gleichzeitiges Speichern von Bildern messen
 	for ort in [["Start_Gasse", 13.0, 30.0], ["Mitte_Gasse", 30.0, 50.0], ["Zelt", 55.0, 62.0]]:
 		_blick(Vector3(0, 1.72, ort[1]), Vector3(0, 2.0, ort[2]))
 		await _warte(4.0)
 		print("BILDRATE_", ort[0], " ", Engine.get_frames_per_second())
+
+func _rad_pruefen() -> void:
+	var st: Staende = spiel.staende
+	_blick(Vector3(Staende.KASSE.x, 1.72, Staende.KASSE.z + 2.0), Staende.KASSE + Vector3(0, 1.7, 0))
+	await _warte(0.5)
+	await _bild("14_kasse")
+	_pruefe("Riesenrad-Kasse in Reichweite", st.nah() == "rad")
+	st.oeffnen("rad")
+	await _warte(0.5)
+	await _bild("15_bilanz")
+	_pruefe("Bilanz nennt 11 Themen", st.bilanz_text().split("\n").size() == 11)
+	_pruefe("Ohne Haken wird nichts gespeichert", not FileAccess.file_exists(st.speicherpfad))
+	st.merken_setzen(true)
+	_pruefe("Mit Haken wird gespeichert", FileAccess.file_exists(st.speicherpfad))
+	var vorher := st.bilanz_text()
+	st.notiert.clear()
+	st.laden()
+	_pruefe("Laden stellt Bilanz und Lichter wieder her", st.bilanz_text() == vorher and st.kerzen >= 5)
+	st.alles_loeschen()
+	_pruefe("Löschen entfernt alles", st.notiert.is_empty() and st.kerzen == 0 and not FileAccess.file_exists(st.speicherpfad))
+	st.schliessen()
+	spiel.mitfahren(true, 1.0)
+	await _warte(3.1)
+	_pruefe("Gondel ist oben (Höhe %.0f m)" % spiel.kamera.position.y, spiel.kamera.position.y > 18.0)
+	await _bild("16_riesenrad")
+	await _warte(4.0)
+	_pruefe("Fahrt endet nach einer Runde am Boden", not spiel.faehrt and spiel.kamera.position.y < 2.0)
 
 func _lauf() -> void:
 	await _warte(2.0)

@@ -18,6 +18,7 @@ var yaw := 0.0
 var pitch := 0.03
 var amGewehr := false
 var redet := false
+var faehrt := false
 var munition := MAGAZIN
 var kaliber := "4.5"
 var warten := 0.0
@@ -58,7 +59,13 @@ func _ready() -> void:
 	betreiber.spricht.connect(func(text): _untertitel.text = text)
 	staende = Staende.new()
 	staende.kamera = kamera
+	var test := Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--test"))
+	if test:
+		# Der Testlauf darf gespeicherte Antworten der Spieler nicht anfassen
+		staende.speicherpfad = "user://test_antworten.json"
+		DirAccess.remove_absolute(staende.speicherpfad)
 	add_child(staende)
+	staende.fahrt_gewuenscht.connect(func(): mitfahren(true))
 	staende.untertitel.connect(func(text): _untertitel.text = text)
 	_gewehr_bauen()
 	_tafel_bauen()
@@ -66,7 +73,7 @@ func _ready() -> void:
 	_klaenge()
 	bude.getroffen.connect(_bei_treffer)
 	bude.verbraucht.connect(_bei_geschoss_weg)
-	if Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--test")):
+	if test:
 		var t: Node = load("res://scripts/test_lauf.gd").new()
 		add_child(t)
 	else:
@@ -175,6 +182,19 @@ func _pause(an: bool) -> void:
 			kind.process_mode = Node.PROCESS_MODE_PAUSABLE
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if an else Input.MOUSE_MODE_CAPTURED
 
+func mitfahren(an: bool, tempo := 0.2) -> void:
+	faehrt = an
+	redet = false
+	if an:
+		welt.einsteigen(tempo)
+		yaw = PI
+		pitch = -0.2
+	else:
+		welt.aussteigen()
+		kamera.position = Vector3(Staende.KASSE.x, START.y, Staende.KASSE.z + 2.0)
+		yaw = 0.0
+		pitch = 0.05
+
 func gewehr_nehmen(an: bool) -> void:
 	amGewehr = an
 	redet = false
@@ -245,6 +265,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		var f := 0.0012 if amGewehr else 0.0025
 		yaw -= e.relative.x * f
 		pitch = clampf(pitch - e.relative.y * f, -0.9, 0.9)
+	elif faehrt:
+		if e.is_action_pressed("ui_cancel"):
+			mitfahren(false)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		feuern()
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -292,7 +315,11 @@ func _process(delta: float) -> void:
 		rueckstoss -= s
 	gewehr.position.z = lerpf(gewehr.position.z, -0.12, delta * 10.0)
 	bude.wind = Vector3(sin(_uhr * 0.13) * 1.4 + sin(_uhr * 0.37) * 0.5, 0, 0)
-	if not amGewehr and staende.offen == "":
+	if faehrt:
+		kamera.position = welt.sitzplatz()
+		if welt.fahrt_fertig():
+			mitfahren(false)
+	elif not amGewehr and staende.offen == "":
 		_gehen(delta)
 	if not _begruesst and kamera.position.distance_to(TRESEN) < 6.0:
 		_begruesst = betreiber.sage("gruss_%d" % (1 if randf() < 0.5 else 2))
@@ -307,6 +334,8 @@ func _ziel_hinweis() -> String:
 	if _nah_am_tresen():
 		return "\nE: Gewehr nehmen"
 	var id := staende.nah()
+	if id == "rad":
+		return "\nE: Riesenrad: Mein 2026"
 	if id == "zelt":
 		return "\nE: Das stille Zelt betreten"
 	if id != "":
@@ -331,7 +360,9 @@ func _anzeigen() -> void:
 	var wind := "%.1f m/s %s" % [absf(w), "nach rechts" if w > 0.0 else "nach links"]
 	var mag := "lädt …" if laden > 0.0 else "%d von %d" % [munition, MAGAZIN]
 	tafel.text = "Punkte: %d\nKugeln: %s\n%s\nWind: %s" % [bude.punkte, mag, Ballistik.KALIBER[kaliber].name, wind]
-	if redet:
+	if faehrt:
+		_hinweis.text = "Maus: umsehen · Esc: aussteigen"
+	elif redet:
 		_hinweis.text = "Frag den Budenbetreiber:\n1  Wie funktioniert die Bude?\n2  Was ist das für eine Kirmes?\n3  Bist du ein echter Mensch?\nF  Schliessen"
 	elif amGewehr:
 		_hinweis.text = "Linke Maustaste: schiessen · R: nachladen · Q: Kaliber wechseln\nF: reden · Esc: Gewehr hinlegen"
